@@ -1,0 +1,21 @@
+import type { user, prodi } from "./core";
+import type { mataKuliah, kelas } from "./akademik";
+import type { audit, auditItem, temuan, tindakanKorektif, verifikasi, bukti } from "./audit";
+import type { instrumen, standarMutu } from "./mutu";
+import type { notifikasi } from "./system";
+
+export type User = typeof user.$inferSelect;
+export type NewUser = typeof user.$inferInsert;
+export type Role = (typeof import("./enums").roleEnum.enumValues)[number];
+export type Prodi = typeof prodi.$inferSelect;
+export type MataKuliah = typeof mataKuliah.$inferSelect;
+export type Kelas = typeof kelas.$inferSelect;
+export type Audit = typeof audit.$inferSelect;
+export type AuditItem = typeof auditItem.$inferSelect;
+export type Temuan = typeof temuan.$inferSelect;
+export type TindakanKorektif = typeof tindakanKorektif.$inferSelect;
+export type Verifikasi = typeof verifikasi.$inferSelect;
+export type Bukti = typeof bukti.$inferSelect;
+export type Instrumen = typeof instrumen.$inferSelect;
+export type StandarMutu = typeof standarMutu.$inferSelect;
+export type Notifikasi = typeof notifikasi.$inferSelect;
