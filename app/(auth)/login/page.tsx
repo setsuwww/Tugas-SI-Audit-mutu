@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -54,19 +53,35 @@ export default function LoginPage() {
     setLoginError("");
 
     try {
-      const { error } = await authClient.signIn.email({
+      const { data, error } = await authClient.signIn.email({
         email: values.email,
         password: values.password,
       });
 
       if (error) {
-        setLoginError(
-          error.message || "Email atau password tidak valid."
-        );
+        setLoginError(error.message || "Email atau password tidak valid.");
         return;
       }
 
-      router.push("/dashboard");
+      // Ambil role berdasarkan session terbaru dari server.
+      const session = await authClient.getSession();
+
+      if (session.error || !session.data?.user) {
+        setLoginError("Gagal mengambil informasi akun.");
+        return;
+      }
+
+      const role = session.data.user.role;
+
+      const dashboardRoutes: Record<string, string> = {
+        admin: "/dashboard/admin",
+        auditor: "/dashboard/auditor",
+        dosen: "/dashboard/dosen",
+        mahasiswa: "/dashboard/mahasiswa",
+        pimpinan: "/dashboard/pimpinan",
+      };
+
+      router.replace(dashboardRoutes[role] ?? "/login");
       router.refresh();
     } catch {
       setLoginError("Terjadi kesalahan. Silakan coba kembali.");
@@ -77,8 +92,7 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-      <div className="w-full max-w-[420px] space-y-8">
-
+      <div className="w-full max-w-105 space-y-8">
         {/* Brand */}
         <div className="flex flex-col items-center text-center">
           <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-slate-900 text-white">
@@ -86,11 +100,11 @@ export default function LoginPage() {
           </div>
 
           <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-            Audit Mutu
+            SIPMI
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            Sistem Informasi Audit Mutu Perkuliahan
+            Sistem Informasi Penjaminan Mutu Internal.
           </p>
         </div>
 
@@ -107,10 +121,7 @@ export default function LoginPage() {
           </CardHeader>
 
           <CardContent>
-            <form
-              onSubmit={handleSubmit(onSubmit)}
-              className="space-y-5"
-            >
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
               {/* Email */}
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
@@ -186,18 +197,14 @@ export default function LoginPage() {
               {loginError && (
                 <div
                   role="alert"
-                  className="rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-600"
+                  className="rounded-sm border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-600"
                 >
                   {loginError}
                 </div>
               )}
 
               {/* Submit */}
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={isLoading}
-              >
+              <Button type="submit" className="w-full" isDisabled={isLoading}>
                 {isLoading ? "Memproses..." : "Masuk"}
               </Button>
             </form>
@@ -206,11 +213,10 @@ export default function LoginPage() {
 
         {/* Footer */}
         <p className="text-center text-xs text-slate-400">
-          © {new Date().getFullYear()} Audit Mutu Perkuliahan.
+          © 2026 SIPMI Perkuliahan.
           <br />
           Sistem Informasi Penjaminan Mutu Internal.
         </p>
-
       </div>
     </main>
   );

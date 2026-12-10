@@ -7,40 +7,40 @@ import { auth } from "../lib/auth";
 import { db } from "../db";
 import { user } from "../db/schema";
 
-const password = process.env.SEED_DEFAULT_PASSWORD ?? "AuditMutu!2026";
+const password = process.env.SEED_DEFAULT_PASSWORD ?? "sipmi123456";
 
 const accounts = [
   {
-    name: "Administrator",
-    email: "admin@example.com",
+    name: "Admini",
+    email: "admin@sipmi.com",
     role: "admin",
     nidnNim: null,
     angkatan: null,
   },
   {
-    name: "Auditor Mutu",
-    email: "auditor@example.com",
+    name: "Auditor",
+    email: "auditor@sipmi.com",
     role: "auditor",
     nidnNim: "0012345678",
     angkatan: null,
   },
   {
-    name: "Dosen Pengampu",
-    email: "dosen@example.com",
+    name: "Dosen",
+    email: "dosen@sipmi.com",
     role: "dosen",
     nidnNim: "0012345679",
     angkatan: null,
   },
   {
     name: "Mahasiswa",
-    email: "mahasiswa@example.com",
+    email: "mahasiswa@sipmi.com",
     role: "mahasiswa",
     nidnNim: "2024001001",
     angkatan: 2024,
   },
   {
     name: "Pimpinan",
-    email: "pimpinan@example.com",
+    email: "pimpinan@sipmi.com",
     role: "pimpinan",
     nidnNim: null,
     angkatan: null,
