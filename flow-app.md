@@ -1,0 +1,726 @@
+# FLOW.md
+# Sistem Informasi Audit Mutu Pembelajaran Perkuliahan
+
+## 1. Gambaran Umum Aplikasi
+
+Aplikasi ini merupakan **Sistem Informasi Audit Mutu Pembelajaran Perkuliahan** yang digunakan untuk membantu perguruan tinggi melaksanakan audit internal terhadap kualitas proses pembelajaran pada setiap kelas perkuliahan.
+
+Tujuan utama aplikasi:
+
+1. Memastikan proses pembelajaran berjalan sesuai standar mutu perguruan tinggi.
+2. Memudahkan pelaksanaan audit pembelajaran secara terstruktur dan terdokumentasi.
+3. Mengidentifikasi ketidaksesuaian atau permasalahan dalam proses pembelajaran.
+4. Memastikan dosen melakukan tindakan korektif terhadap temuan audit.
+5. Memastikan tindakan perbaikan benar-benar efektif melalui verifikasi auditor.
+6. Menyediakan laporan hasil audit dan evaluasi mutu pembelajaran bagi pimpinan.
+
+Aplikasi ini bukan sekadar aplikasi pengisian checklist. Sistem harus mengelola seluruh siklus audit, mulai dari persiapan, pelaksanaan, penemuan masalah, perbaikan, verifikasi, hingga pelaporan.
+
+### Konsep utama
+
+Objek yang diaudit adalah **kelas perkuliahan**, bukan sekadar mata kuliah.
+
+Satu mata kuliah dapat memiliki beberapa kelas. Setiap kelas memiliki dosen pengampu dan berada dalam suatu periode akademik.
+
+Contoh:
+
+- Mata kuliah: Dasar Epidemiologi
+- Periode akademik: 2026/2027 Ganjil
+- Kelas: A
+- Dosen pengampu: Dosen X
+
+Kelas tersebut menjadi satu objek audit tersendiri.
+
+---
+
+## 2. Pengguna dan Hak Akses
+
+Sistem memiliki lima role utama.
+
+### 2.1 Admin
+
+Admin bertanggung jawab terhadap konfigurasi dan pengelolaan sistem audit.
+
+Hak akses:
+
+- Mengelola akun pengguna.
+- Mengelola program studi.
+- Mengelola mata kuliah.
+- Mengelola periode akademik.
+- Mengelola kelas perkuliahan.
+- Mengelola standar mutu.
+- Mengelola instrumen audit.
+- Membuat periode audit.
+- Menentukan auditor untuk setiap kelas.
+- Membuat penugasan audit secara massal.
+- Melihat seluruh data audit.
+- Memantau progres pelaksanaan audit.
+- Melihat laporan dan aktivitas sistem.
+
+Admin tidak menggantikan tugas auditor dalam memberikan penilaian atau melakukan verifikasi.
+
+### 2.2 Auditor
+
+Auditor merupakan pihak yang bertugas melakukan pemeriksaan terhadap proses pembelajaran.
+
+Hak akses:
+
+- Melihat daftar audit yang ditugaskan kepadanya.
+- Melihat informasi kelas dan dosen pengampu.
+- Memeriksa bukti pembelajaran.
+- Mengisi checklist instrumen audit.
+- Memberikan hasil penilaian.
+- Menambahkan catatan audit.
+- Membuat temuan audit.
+- Menentukan kategori temuan.
+- Meninjau pengajuan tindakan korektif.
+- Menyetujui atau menolak tindakan korektif.
+- Melakukan verifikasi bukti perbaikan.
+- Menentukan apakah perbaikan efektif atau belum efektif.
+- Menutup temuan apabila perbaikan telah dinyatakan efektif.
+
+Aturan penting:
+
+Auditor tidak boleh melakukan audit terhadap kelas yang diajar atau diampunya sendiri.
+
+### 2.3 Dosen
+
+Dosen merupakan pihak yang menjadi objek pemeriksaan sekaligus penanggung jawab perbaikan terhadap temuan audit pada kelas yang diampunya.
+
+Hak akses:
+
+- Melihat kelas yang diampunya.
+- Mengunggah bukti pembelajaran.
+- Melihat hasil audit pada kelasnya.
+- Melihat temuan auditor.
+- Membuat rencana tindakan korektif.
+- Mengajukan tindakan korektif.
+- Melaksanakan tindakan perbaikan.
+- Mengunggah bukti perbaikan.
+- Melihat status dan riwayat tindakan korektif.
+
+Dosen tidak dapat mengubah hasil penilaian auditor maupun memverifikasi perbaikannya sendiri.
+
+### 2.4 Mahasiswa
+
+Mahasiswa berperan sebagai pemberi evaluasi terhadap proses pembelajaran yang mereka ikuti.
+
+Hak akses:
+
+- Melihat kelas yang diikuti.
+- Mengisi evaluasi pembelajaran.
+- Memberikan penilaian terhadap proses pembelajaran.
+- Mengirimkan evaluasi untuk kelas yang diikuti.
+- Melihat status pengiriman evaluasi apabila fitur tersebut disediakan.
+
+Aturan penting:
+
+- Mahasiswa hanya boleh mengevaluasi kelas tempat mereka terdaftar.
+- Mahasiswa hanya dapat mengirimkan satu evaluasi untuk setiap kelas sesuai ketentuan sistem.
+- Mahasiswa tidak memiliki akses untuk mengubah data audit atau tindakan korektif.
+
+### 2.5 Pimpinan
+
+Pimpinan memiliki akses untuk memantau mutu pembelajaran dan hasil pelaksanaan audit.
+
+Hak akses:
+
+- Melihat dashboard mutu pembelajaran.
+- Melihat statistik pelaksanaan audit.
+- Melihat hasil penilaian audit.
+- Melihat daftar temuan.
+- Memantau tindakan korektif.
+- Melihat hasil verifikasi.
+- Melihat laporan audit per kelas.
+- Melihat laporan berdasarkan periode akademik.
+- Melihat rekapitulasi mutu pembelajaran.
+
+Pimpinan memiliki akses baca saja dan tidak melakukan perubahan data operasional audit.
+
+---
+
+## 3. Alur Utama Sistem
+
+Sistem mengikuti siklus audit mutu pembelajaran:
+
+**Persiapan → Penugasan Audit → Pengumpulan Bukti → Pelaksanaan Audit → Temuan → Tindakan Korektif → Verifikasi → Pelaporan.**
+
+### Diagram alur utama
+
+```mermaid
+flowchart TD
+    A["Admin mengelola data akademik"] --> B["Admin mengelola standar mutu"]
+    B --> C["Admin mengelola instrumen audit"]
+    C --> D["Admin membuat periode audit"]
+    D --> E["Admin menentukan auditor"]
+    E --> F["Generate audit untuk seluruh kelas"]
+    F --> G["Dosen mengunggah bukti pembelajaran"]
+    G --> H["Auditor melakukan pemeriksaan"]
+    H --> I["Auditor mengisi checklist"]
+    I --> J{"Ada ketidaksesuaian?"}
+    J -->|Tidak| K["Penyelesaian audit"]
+    J -->|Ya| L["Auditor membuat temuan"]
+    L --> M["Dosen membuat tindakan korektif"]
+    M --> N["Auditor meninjau tindakan"]
+    N --> O["Dosen melaksanakan perbaikan"]
+    O --> P["Dosen mengunggah bukti perbaikan"]
+    P --> Q["Auditor melakukan verifikasi"]
+    Q --> R{"Perbaikan efektif?"}
+    R -->|Belum| M
+    R -->|Ya| S["Temuan ditutup"]
+    K --> T["Laporan audit"]
+    S --> T
+    T --> U["Pimpinan memantau mutu pembelajaran"]
+```
+
+---
+
+## 4. Detail Alur Setiap Proses
+
+### 4.1 Persiapan Data Akademik
+
+Sebelum audit dilaksanakan, admin memastikan data akademik sudah tersedia.
+
+Data yang diperlukan:
+
+1. Pengguna.
+2. Program studi.
+3. Mata kuliah.
+4. Periode akademik.
+5. Kelas perkuliahan.
+6. Dosen pengampu.
+7. Data mahasiswa dan keikutsertaan mahasiswa dalam kelas.
+
+Hubungan data:
+
+- Mata kuliah dapat memiliki banyak kelas.
+- Satu kelas berada dalam satu periode akademik.
+- Satu kelas memiliki dosen pengampu.
+- Satu kelas dapat memiliki banyak mahasiswa.
+
+Data kelas menjadi dasar pembentukan objek audit.
+
+### 4.2 Pengelolaan Standar Mutu
+
+Admin membuat standar mutu yang menjadi acuan pemeriksaan kualitas pembelajaran.
+
+Contoh:
+
+- Standar Audit Mata Kuliah.
+- Standar Pelaksanaan Pembelajaran.
+- Standar Evaluasi Pembelajaran.
+
+Informasi standar meliputi:
+
+- Kode standar.
+- Nama standar.
+- Deskripsi.
+- Acuan.
+- Status aktif.
+
+Standar mutu dapat memiliki banyak instrumen.
+
+Standar yang tidak aktif tidak seharusnya digunakan untuk pembentukan checklist audit baru.
+
+### 4.3 Pengelolaan Instrumen Audit
+
+Instrumen merupakan butir pertanyaan atau indikator yang digunakan auditor untuk menilai kesesuaian proses pembelajaran.
+
+Contoh:
+
+- Apakah dosen menyediakan RPS?
+- Apakah proses pembelajaran dilaksanakan sesuai RPS?
+- Apakah kehadiran dosen tercatat?
+- Apakah penilaian mahasiswa dilakukan sesuai ketentuan?
+- Apakah evaluasi pembelajaran dilaksanakan?
+
+Informasi instrumen:
+
+- Standar mutu.
+- Kode instrumen.
+- Kategori.
+- Pertanyaan.
+- Panduan bukti.
+- Bobot.
+- Status wajib bukti.
+- Urutan.
+- Status aktif.
+
+Kategori instrumen dapat berupa:
+
+- RPS.
+- Pelaksanaan.
+- Kehadiran.
+- Penilaian.
+- Evaluasi.
+- Lainnya.
+
+Instrumen aktif digunakan sebagai checklist untuk audit yang baru dibuat.
+
+Setiap instrumen yang sudah digunakan dalam audit harus tetap dapat ditelusuri. Penghapusan instrumen yang telah direferensikan oleh audit perlu dicegah. Penonaktifan lebih disarankan.
+
+### 4.4 Pembuatan Periode Audit
+
+Admin membuat periode audit berdasarkan periode akademik.
+
+Informasi periode audit:
+
+- Nama periode audit.
+- Periode akademik.
+- Tanggal mulai.
+- Tanggal selesai.
+- Batas waktu tindakan korektif dalam hari.
+- Catatan.
+- Status periode.
+
+Status periode audit:
+
+- `draft`
+- `berjalan`
+- `selesai`
+- `ditutup`
+
+Ketentuan:
+
+- Periode draft dapat dipersiapkan.
+- Periode berjalan digunakan untuk pelaksanaan audit.
+- Periode selesai menandakan pelaksanaan audit telah diselesaikan.
+- Periode ditutup menandakan periode sudah tidak menerima proses operasional baru.
+
+### 4.5 Penugasan Auditor dan Generate Audit Massal
+
+Admin menentukan auditor untuk setiap kelas dalam periode akademik yang dipilih.
+
+Sistem kemudian membuat audit secara massal.
+
+Ketentuan generate:
+
+1. Mengambil seluruh kelas dalam periode akademik terkait.
+2. Setiap kelas harus memiliki auditor.
+3. Auditor harus merupakan pengguna aktif dengan role auditor.
+4. Auditor tidak boleh menjadi dosen pengampu kelas yang diaudit.
+5. Satu kelas hanya memiliki satu audit dalam satu periode audit.
+6. Sistem mengambil seluruh instrumen aktif dari standar yang aktif.
+7. Sistem membuat satu record audit untuk setiap kelas.
+8. Sistem membuat checklist audit berdasarkan instrumen aktif untuk setiap audit.
+9. Sistem menyimpan snapshot kode, pertanyaan, dan bobot instrumen pada checklist agar riwayat audit tetap konsisten ketika instrumen berubah.
+10. Sistem mengubah status periode menjadi berjalan.
+11. Sistem mencatat aktivitas generate audit.
+
+Contoh:
+
+Terdapat:
+- 2 kelas.
+- 1 auditor atau beberapa auditor.
+- 5 instrumen aktif.
+
+Hasil:
+- 2 record audit.
+- 10 record audit_item.
+
+Rumus:
+
+`Jumlah audit_item = Jumlah audit × Jumlah instrumen aktif`
+
+Proses pembuatan audit dan checklist harus dilakukan dalam satu transaksi database agar tidak terjadi data audit tanpa checklist atau sebaliknya.
+
+### 4.6 Pengumpulan Bukti oleh Dosen
+
+Dosen mengunggah dokumen yang diperlukan untuk mendukung pemeriksaan auditor.
+
+Contoh bukti:
+
+- RPS.
+- Absensi.
+- Daftar nilai.
+- Materi pembelajaran.
+- Soal ujian.
+- Berita acara.
+- Bukti lainnya.
+
+Bukti dihubungkan dengan kelas dan/atau audit sesuai desain relasi database.
+
+Auditor menggunakan bukti tersebut untuk melakukan pemeriksaan.
+
+Bukti harus dapat ditelusuri, termasuk informasi pengunggah, waktu pengunggahan, jenis bukti, dan file yang disimpan.
+
+### 4.7 Pelaksanaan Audit oleh Auditor
+
+Auditor membuka audit yang menjadi tanggung jawabnya.
+
+Auditor memeriksa setiap instrumen checklist berdasarkan bukti dan kondisi pembelajaran.
+
+Hasil checklist:
+
+- `belum_dinilai`: belum diperiksa.
+- `sesuai`: memenuhi standar.
+- `tidak_sesuai`: tidak memenuhi standar.
+- `observasi`: terdapat hal yang perlu diperhatikan.
+- `tidak_berlaku`: indikator tidak relevan untuk kelas tersebut.
+
+Auditor dapat menambahkan catatan pada setiap instrumen.
+
+Setiap penilaian harus menyimpan identitas penilai dan waktu penilaian.
+
+Sistem menghitung skor audit berdasarkan bobot instrumen dan hasil penilaian sesuai formula yang ditetapkan.
+
+Instrumen yang tidak berlaku harus ditangani sesuai aturan perhitungan skor dan tidak boleh dianggap otomatis sebagai ketidaksesuaian.
+
+### 4.8 Pembuatan Temuan Audit
+
+Jika auditor menemukan ketidaksesuaian, auditor membuat temuan.
+
+Temuan harus berkaitan dengan audit dan, apabila berasal dari checklist tertentu, dapat ditelusuri ke instrumen yang bersangkutan.
+
+Informasi temuan:
+
+- Kode temuan.
+- Audit terkait.
+- Instrumen terkait jika ada.
+- Deskripsi temuan.
+- Kategori.
+- Bukti pendukung.
+- Tenggat tindakan korektif.
+- Status temuan.
+
+Kategori temuan:
+
+- `mayor`
+- `minor`
+- `observasi`
+
+Kode temuan dan tenggat ditentukan oleh sistem, bukan diisi secara bebas oleh pengguna.
+
+Status temuan:
+
+- `terbuka`
+- `menunggu_tindakan`
+- `dalam_perbaikan`
+- `menunggu_verifikasi`
+- `ditutup`
+
+Temuan menjadi dasar dosen untuk melakukan tindakan korektif.
+
+### 4.9 Tindakan Korektif oleh Dosen
+
+Tindakan korektif merupakan rencana dan pelaksanaan perbaikan yang dibuat dosen untuk menyelesaikan temuan audit.
+
+Contoh:
+
+Temuan:
+Dosen belum menyediakan RPS sesuai ketentuan.
+
+Dosen mengisi:
+
+- Analisis akar masalah.
+- Rencana tindakan perbaikan.
+- Uraian tindakan yang akan dilakukan.
+- Penanggung jawab.
+- Target penyelesaian.
+- Bukti pendukung setelah perbaikan dilakukan.
+
+Alur tindakan:
+
+1. Dosen melihat temuan.
+2. Dosen membuat tindakan korektif.
+3. Dosen menyimpan sebagai draft.
+4. Dosen mengajukan tindakan kepada auditor.
+5. Auditor meninjau pengajuan.
+6. Auditor menyetujui atau menolak pengajuan.
+7. Jika disetujui, dosen melaksanakan tindakan.
+8. Dosen mengunggah bukti perbaikan.
+9. Dosen mengajukan hasil perbaikan untuk diverifikasi.
+
+Status tindakan korektif:
+
+- `draft`: masih disusun dosen.
+- `diajukan`: menunggu peninjauan auditor.
+- `disetujui`: rencana perbaikan disetujui.
+- `dikerjakan`: tindakan sedang dilaksanakan.
+- `selesai`: pelaksanaan tindakan telah diajukan sebagai selesai.
+- `ditolak`: pengajuan ditolak auditor.
+
+Status `selesai` pada tindakan tidak otomatis berarti temuan sudah ditutup.
+
+### 4.10 Verifikasi oleh Auditor
+
+Setelah dosen mengajukan bukti perbaikan, auditor melakukan verifikasi.
+
+Auditor memeriksa:
+
+- Apakah tindakan sesuai dengan rencana?
+- Apakah bukti perbaikan valid?
+- Apakah akar masalah sudah ditangani?
+- Apakah ketidaksesuaian benar-benar sudah diperbaiki?
+- Apakah perbaikan efektif?
+
+Hasil verifikasi:
+
+- `efektif`
+- `belum_efektif`
+
+Jika efektif:
+
+1. Auditor menyatakan tindakan efektif.
+2. Sistem menyimpan hasil verifikasi.
+3. Status temuan berubah menjadi `ditutup`.
+
+Jika belum efektif:
+
+1. Auditor menyatakan perbaikan belum efektif.
+2. Auditor memberikan catatan alasan.
+3. Temuan tetap terbuka untuk ditindaklanjuti.
+4. Dosen melakukan perbaikan lanjutan.
+5. Dosen mengajukan bukti kembali.
+6. Auditor melakukan verifikasi ulang.
+
+Verifikasi harus dilakukan auditor yang berwenang, bukan dosen yang melakukan perbaikan.
+
+### 4.11 Evaluasi oleh Mahasiswa
+
+Mahasiswa memberikan evaluasi terhadap kelas yang benar-benar diikutinya.
+
+Evaluasi digunakan sebagai salah satu sumber informasi untuk menilai mutu pembelajaran.
+
+Ketentuan:
+
+- Mahasiswa hanya dapat mengakses kelas yang diikutinya.
+- Mahasiswa hanya dapat mengirimkan evaluasi satu kali untuk setiap kelas.
+- Evaluasi harus memiliki periode dan konteks kelas yang jelas.
+- Hasil evaluasi dapat digunakan dalam laporan mutu pembelajaran.
+
+Evaluasi mahasiswa merupakan sumber penilaian tersendiri dan tidak boleh otomatis menggantikan hasil audit auditor.
+
+### 4.12 Pelaporan dan Monitoring Pimpinan
+
+Setelah proses audit dan tindak lanjut berjalan, sistem menyediakan informasi bagi pimpinan.
+
+Informasi dashboard:
+
+- Jumlah periode audit.
+- Jumlah kelas yang diaudit.
+- Jumlah audit selesai.
+- Jumlah audit berjalan.
+- Jumlah temuan.
+- Jumlah temuan mayor, minor, dan observasi.
+- Jumlah temuan terbuka.
+- Jumlah tindakan korektif dalam proses.
+- Jumlah temuan yang sudah ditutup.
+- Hasil verifikasi.
+- Statistik hasil evaluasi mahasiswa.
+- Persentase penyelesaian tindak lanjut.
+
+Laporan dapat ditampilkan berdasarkan:
+
+- Periode akademik.
+- Periode audit.
+- Program studi.
+- Mata kuliah.
+- Kelas.
+- Dosen.
+- Auditor.
+
+Sistem juga menyediakan laporan audit per kelas dan laporan rekapitulasi periode audit dalam bentuk dokumen atau PDF.
+
+---
+
+## 5. Hubungan Antar Data Utama
+
+Gambaran hubungan entitas bisnis:
+
+```mermaid
+erDiagram
+    PERIODE_AKADEMIK ||--o{ KELAS : memiliki
+    MATA_KULIAH ||--o{ KELAS : dibuka_sebagai
+    USER ||--o{ KELAS : mengampu
+
+    PERIODE_AKADEMIK ||--o{ PERIODE_AUDIT : menjadi_dasar
+    PERIODE_AUDIT ||--o{ AUDIT : menghasilkan
+    KELAS ||--o{ AUDIT : diaudit
+    USER ||--o{ AUDIT : menjadi_auditor
+
+    STANDAR_MUTU ||--o{ INSTRUMEN : memiliki
+    AUDIT ||--o{ AUDIT_ITEM : memiliki_checklist
+    INSTRUMEN ||--o{ AUDIT_ITEM : menjadi_acuan
+
+    AUDIT ||--o{ BUKTI : memiliki
+    AUDIT ||--o{ TEMUAN : menghasilkan
+    TEMUAN ||--o{ TINDAKAN_KOREKTIF : ditindaklanjuti
+    TINDAKAN_KOREKTIF ||--o{ VERIFIKASI : diverifikasi
+
+    KELAS ||--o{ EVALUASI : dievaluasi
+    USER ||--o{ EVALUASI : mengisi
+```
+
+Diagram ini menggambarkan hubungan konseptual. Implementasi FK, kardinalitas aktual, dan nama kolom harus mengikuti schema Drizzle yang tersedia dalam project.
+
+---
+
+## 6. Aturan Bisnis yang Wajib Dipertahankan
+
+1. Audit selalu dilakukan terhadap kelas perkuliahan.
+2. Setiap kelas hanya memiliki satu audit dalam satu periode audit.
+3. Satu periode audit dapat memiliki banyak audit.
+4. Setiap audit memiliki checklist berdasarkan instrumen aktif saat audit dibuat.
+5. Checklist menyimpan snapshot kode, pertanyaan, dan bobot instrumen.
+6. Auditor tidak boleh mengaudit kelas yang diajarnya sendiri.
+7. Hanya auditor yang ditugaskan yang boleh melakukan penilaian dan verifikasi audit terkait.
+8. Dosen hanya dapat mengakses data kelas yang menjadi tanggung jawabnya.
+9. Mahasiswa hanya dapat mengevaluasi kelas tempat mereka terdaftar.
+10. Mahasiswa hanya dapat mengirim evaluasi satu kali per kelas.
+11. Dosen tidak boleh mengubah hasil penilaian auditor.
+12. Dosen tidak boleh memverifikasi tindakan korektifnya sendiri.
+13. Temuan tidak boleh ditutup hanya karena dosen mengunggah bukti perbaikan.
+14. Temuan hanya dapat ditutup setelah auditor menyatakan perbaikan efektif.
+15. Setiap perubahan status harus mengikuti alur bisnis yang sah.
+16. Data historis audit harus tetap dapat ditelusuri.
+17. Operasi yang saling bergantung harus menggunakan transaksi database.
+18. Hak akses harus divalidasi di sisi server, bukan hanya menyembunyikan tombol di UI.
+19. Setiap mutasi penting harus dicatat dalam log aktivitas.
+20. Sistem harus mencegah perubahan data yang merusak riwayat audit.
+
+---
+
+## 7. Status dan Transisi Proses
+
+### Periode Audit
+
+`draft → berjalan → selesai → ditutup`
+
+### Audit
+
+Status yang tersedia:
+
+- `dijadwalkan`
+- `berjalan`
+- `menunggu_review`
+- `selesai`
+- `dibatalkan`
+
+Transisi harus disesuaikan dengan tahapan pemeriksaan dan aturan penyelesaian audit.
+
+### Checklist Audit
+
+- `belum_dinilai`
+- `sesuai`
+- `tidak_sesuai`
+- `observasi`
+- `tidak_berlaku`
+
+### Temuan
+
+- `terbuka`
+- `menunggu_tindakan`
+- `dalam_perbaikan`
+- `menunggu_verifikasi`
+- `ditutup`
+
+### Tindakan Korektif
+
+- `draft`
+- `diajukan`
+- `disetujui`
+- `dikerjakan`
+- `selesai`
+- `ditolak`
+
+### Verifikasi
+
+- `efektif`
+- `belum_efektif`
+
+Status harus diubah melalui Server Action atau proses server yang tervalidasi, bukan melalui manipulasi langsung dari client.
+
+---
+
+## 8. Teknologi dan Arsitektur Implementasi
+
+Stack aplikasi:
+
+- Next.js App Router.
+- TypeScript.
+- React.
+- Tailwind CSS.
+- React Aria Components.
+- Drizzle ORM.
+- Neon PostgreSQL.
+- Better Auth.
+- Zod.
+- React Hook Form.
+- TanStack Table.
+- Recharts.
+- @react-pdf/renderer.
+
+Pola implementasi:
+
+1. Halaman yang membutuhkan data awal menggunakan Server Component.
+2. Interaksi pengguna menggunakan Client Component seperlunya.
+3. Mutasi data menggunakan Server Actions.
+4. Setiap input divalidasi dengan Zod di sisi server.
+5. Query database menggunakan Drizzle ORM.
+6. Otorisasi dilakukan pada server berdasarkan sesi dan role.
+7. Setiap mutasi penting dicatat dalam log aktivitas.
+8. Gunakan transaksi untuk proses yang membutuhkan konsistensi beberapa tabel.
+9. Gunakan `revalidatePath` setelah perubahan data yang relevan.
+10. File bukti harus menggunakan mekanisme penyimpanan file yang sesuai dan tidak menyimpan file biner langsung ke tabel database tanpa kebutuhan khusus.
+
+### Catatan khusus Neon
+
+Jika menggunakan driver `neon-http`, jangan menggunakan transaksi interaktif `db.transaction(async (tx) => ...)` karena driver HTTP tidak mendukung transaksi interaktif tersebut.
+
+Gunakan driver Neon yang mendukung transaksi, seperti `drizzle-orm/neon-serverless` dengan `Pool`, jika proses membutuhkan transaksi interaktif.
+
+---
+
+## 9. Prinsip UI/UX
+
+Antarmuka harus berorientasi pada kebutuhan masing-masing role.
+
+Prinsip desain:
+
+- Profesional dan minimalis.
+- Navigasi jelas berdasarkan role.
+- Informasi audit mudah dipahami.
+- Status proses terlihat jelas.
+- Form tidak terlalu padat.
+- Tabel memiliki pencarian dan filter jika diperlukan.
+- Tampilan responsif.
+- Tidak menggunakan dekorasi berlebihan.
+- Gunakan istilah Bahasa Indonesia yang konsisten.
+
+Prioritaskan kejelasan informasi dibandingkan dekorasi visual.
+
+---
+
+## 10. Panduan untuk AI atau Developer Berikutnya
+
+Sebelum mengubah atau menambahkan fitur:
+
+1. Pelajari schema Drizzle yang sudah tersedia.
+2. Periksa relasi antar tabel sebelum membuat query.
+3. Periksa Server Action yang sudah ada.
+4. Ikuti pola autentikasi dan otorisasi project.
+5. Gunakan komponen UI yang sudah tersedia.
+6. Jangan mengganti React Aria Components dengan Radix tanpa alasan teknis yang kuat.
+7. Jangan membuat tabel atau enum baru sebelum memastikan belum tersedia.
+8. Jangan mengasumsikan nama kolom berdasarkan nama properti TypeScript.
+9. Pastikan perubahan schema sesuai dengan kondisi database Neon.
+10. Pertahankan riwayat audit dan integritas data.
+11. Jangan membuat alur bisnis baru yang bertentangan dengan siklus audit.
+12. Jangan mengarang fitur atau aturan yang belum disepakati.
+
+Jika ada bagian schema atau alur yang belum jelas, tanyakan atau periksa implementasi yang sudah ada terlebih dahulu.
+
+### Fokus utama aplikasi
+
+Aplikasi ini harus mampu menjawab lima pertanyaan:
+
+1. Apakah pembelajaran pada suatu kelas sudah sesuai standar mutu?
+2. Apa saja ketidaksesuaian yang ditemukan auditor?
+3. Apa tindakan perbaikan yang dilakukan dosen?
+4. Apakah tindakan perbaikan tersebut benar-benar efektif?
+5. Bagaimana kondisi mutu pembelajaran secara keseluruhan berdasarkan hasil audit dan evaluasi?
+
+**Kesimpulan:**
+
+Sistem Informasi Audit Mutu Pembelajaran Perkuliahan adalah sistem pengendalian dan evaluasi mutu akademik yang menghubungkan standar mutu, instrumen audit, dosen, auditor, mahasiswa, temuan, tindakan korektif, verifikasi, dan pelaporan dalam satu siklus pengawasan mutu pembelajaran yang terdokumentasi dan dapat dipertanggungjawabkan.

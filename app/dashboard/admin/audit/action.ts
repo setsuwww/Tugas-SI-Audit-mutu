@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { sql } from "drizzle-orm";
 
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
@@ -156,6 +157,24 @@ export async function createAuditAction(
         message: "Kelas ini sudah memiliki penugasan audit pada periode tersebut.",
       };
     }
+
+    const dbInfo = await db.execute(sql`
+      SELECT
+        current_database() AS database_name,
+        current_schema() AS schema_name,
+        current_setting('search_path') AS search_path
+    `);
+
+    const instrumentCheck = await db
+      .select({
+        id: instrumen.id,
+        kode: instrumen.kode,
+        aktif: instrumen.aktif,
+      })
+      .from(instrumen);
+
+    console.log("[DB INFO]", dbInfo);
+    console.log("[INSTRUMEN DARI APLIKASI]", instrumentCheck);
 
     const activeInstruments = await db
       .select({

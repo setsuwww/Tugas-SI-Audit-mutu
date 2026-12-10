@@ -70,6 +70,16 @@ const navigation = [
         icon: ClipboardCheck,
       },
       {
+        label: "Instrumen",
+        href: "/dashboard/admin/instrumen",
+        icon: ClipboardCheck,
+      },
+      {
+        label: "Standar Mutu",
+        href: "/dashboard/admin/standar-mutu",
+        icon: ClipboardCheck,
+      },
+      {
         label: "Periode Audit",
         href: "/dashboard/admin/periode-audit",
         icon: ClipboardClock,

@@ -250,56 +250,43 @@ export function PeriodeAuditManagement({
   }
 
   function handleGenerateAudits() {
+    console.log("[1] Handler terpanggil");
+
     if (!selectedPeriod) {
+      console.log("[2] Selected period kosong");
       toast.error("Pilih periode audit terlebih dahulu.");
       return;
     }
 
-    if (
-      selectedPeriod.status !== "draft" &&
-      selectedPeriod.status !== "berjalan"
-    ) {
-      toast.error("Periode ini tidak dapat digunakan untuk membuat audit.");
-      return;
-    }
-
-    if (periodClasses.length === 0) {
-      toast.error("Tidak ada kelas pada periode akademik ini.");
-      return;
-    }
+    console.log("[2] Selected period:", selectedPeriod.id);
 
     const payload = periodClasses.map((item) => ({
       kelasId: item.id,
       auditorId: assignments[item.id] ?? existingAuditMap.get(item.id) ?? "",
     }));
 
-    const unassigned = payload.filter((item) => !item.auditorId);
-
-    if (unassigned.length > 0) {
-      toast.error(
-        `Masih ada ${unassigned.length} kelas yang belum memiliki auditor.`,
-      );
-      return;
-    }
+    console.log("[3] Payload:", payload);
 
     startTransition(async () => {
+      console.log("[4] Masuk startTransition");
+
       try {
+        console.log("[5] Memanggil Server Action");
+
         const result = await generateAuditMassalAction({
           periodeAuditId: selectedPeriod.id,
           assignments: payload,
         });
 
-        if (!result?.success) {
-          toast.error(result?.message ?? "Gagal membuat audit massal.");
-          return;
-        }
-
-        toast.success(result.message ?? "Audit berhasil dibuat.");
-        router.refresh();
-      } catch {
-        toast.error("Terjadi kesalahan saat membuat audit massal.");
+        console.log("[6] Result JSON:", JSON.stringify(result));
+        console.log("[6] Result type:", typeof result);
+        console.log("[6] Result success:", result?.success);
+      } catch (error) {
+        console.error("[ERROR] Server Action:", error);
       }
     });
+
+    console.log("[7] startTransition selesai dipanggil");
   }
 
   return (
@@ -613,6 +600,11 @@ export function PeriodeAuditManagement({
               </Select>
             </div>
 
+            <div className="text-xs text-muted-foreground">
+              Status: {selectedPeriod?.status ?? "Tidak ada periode"} |
+              Jumlah kelas: {periodClasses.length} |
+              Pending: {String(isPending)}
+            </div>
             <Button
               onPress={handleGenerateAudits}
               isDisabled={
@@ -728,7 +720,11 @@ export function PeriodeAuditManagement({
 
                             <SelectContent>
                               {auditors.map((auditor) => (
-                                <SelectItem key={auditor.id} id={auditor.id}>
+                                <SelectItem
+                                  key={auditor.id}
+                                  id={auditor.id}
+                                  textValue={`${auditor.name}${auditor.nidnNim ? ` ${auditor.nidnNim}` : ""}`}
+                                >
                                   {auditor.name}
                                   {auditor.nidnNim ? ` · ${auditor.nidnNim}` : ""}
                                 </SelectItem>

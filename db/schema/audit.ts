@@ -143,4 +143,3 @@ export const verifikasi = pgTable("verifikasi",
   },
   (t) => [index("verifikasi_tindakan_idx").on(t.tindakanId)],
 );
-

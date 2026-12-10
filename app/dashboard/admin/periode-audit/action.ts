@@ -414,13 +414,15 @@ export async function generateAuditMassalAction(
     };
   } catch (error) {
     console.error("[generateAuditMassalAction]", error);
+    console.error("[DATABASE ERROR CAUSE]",
+      error instanceof Error ? error.cause : null
+    );
 
     return {
       success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Terjadi kesalahan saat membuat audit massal.",
+      message: error instanceof Error
+        ? error.message
+        : "Terjadi kesalahan saat membuat audit massal.",
     };
   }
 }
