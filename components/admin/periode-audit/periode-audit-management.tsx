@@ -734,7 +734,7 @@ export function PeriodeAuditManagement({
                         </TableCell>
 
                         <TableCell className="px-4 py-3">
-                          <Badge className={`border px-2 py-1 ${alreadyAssigned ? "bg-red-500" : "border-yellow-300 bg-yellow-50 text-yellow-600  "}`}>
+                          <Badge className={`border px-2 py-1 ${alreadyAssigned ? "bg-green-100 border-green-300 text-green-700" : "bg-yellow-50 border-yellow-300 text-yellow-600  "}`}>
                             {alreadyAssigned ? "Sudah dibuat" : "Belum dibuat"}
                           </Badge>
                         </TableCell>

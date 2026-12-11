@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
@@ -244,7 +243,9 @@ export function InstrumenManagement({ items, standards }: Props) {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Instrumen Audit</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Instrumen Audit
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Kelola pertanyaan dan checklist audit mutu pembelajaran.
           </p>
@@ -296,50 +297,58 @@ export function InstrumenManagement({ items, standards }: Props) {
               />
             </div>
 
-            <Select
-              selectedKey={filterStandard}
-              onSelectionChange={(key) => {
-                if (key !== null) setFilterStandard(String(key));
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue>
-                  {({ selectedText }) => selectedText || "Semua Standar"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem id="all" textValue="Semua Standar">
-                  Semua Standar
-                </SelectItem>
-                {standards.map((item) => (
-                  <SelectItem
-                    key={item.id}
-                    id={item.id}
-                    textValue={`${item.kode} — ${item.nama}`}
-                  >
-                    {item.kode} — {item.nama}
+            <div className="flex items-center space-x-2">
+              <Select
+                selectedKey={filterStandard}
+                onSelectionChange={(key) => {
+                  if (key !== null) setFilterStandard(String(key));
+                }}
+              >
+                <SelectTrigger className="w-80">
+                  <SelectValue>
+                    {({ selectedText }) => selectedText || "Semua Standar"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem id="all" textValue="Semua Standar">
+                    Semua Standar
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                  {standards.map((item) => (
+                    <SelectItem
+                      key={item.id}
+                      id={item.id}
+                      textValue={`${item.kode} — ${item.nama}`}
+                    >
+                      {item.kode} — {item.nama}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-            <Select
-              selectedKey={filterStatus}
-              onSelectionChange={(key) => {
-                if (key !== null) setFilterStatus(String(key));
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue>
-                  {({ selectedText }) => selectedText || "Semua Status"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem id="all" textValue="Semua Status">Semua Status</SelectItem>
-                <SelectItem id="active" textValue="Aktif">Aktif</SelectItem>
-                <SelectItem id="inactive" textValue="Nonaktif">Nonaktif</SelectItem>
-              </SelectContent>
-            </Select>
+              <Select
+                selectedKey={filterStatus}
+                onSelectionChange={(key) => {
+                  if (key !== null) setFilterStatus(String(key));
+                }}
+              >
+                <SelectTrigger className="w-60">
+                  <SelectValue>
+                    {({ selectedText }) => selectedText || "Semua Status"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem id="all" textValue="Semua Status">
+                    Semua Status
+                  </SelectItem>
+                  <SelectItem id="active" textValue="Aktif">
+                    Aktif
+                  </SelectItem>
+                  <SelectItem id="inactive" textValue="Nonaktif">
+                    Nonaktif
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
 
@@ -368,7 +377,9 @@ export function InstrumenManagement({ items, standards }: Props) {
                   </TableCell>
                   <TableCell>
                     <p className="font-medium">{item.standarKode}</p>
-                    <p className="text-xs text-muted-foreground">{item.standarNama}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.standarNama}
+                    </p>
                   </TableCell>
                   <TableCell>{getKategoriLabel(item.kategori)}</TableCell>
                   <TableCell>{item.bobot}</TableCell>
@@ -376,10 +387,13 @@ export function InstrumenManagement({ items, standards }: Props) {
                     {item.wajibBukti ? "Wajib" : "Opsional"}
                   </TableCell>
                   <TableCell>
-                    <span className={item.aktif
-                      ? "rounded-sm bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700"
-                      : "rounded-sm bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600"
-                    }>
+                    <span
+                      className={
+                        item.aktif
+                          ? "rounded-sm bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700"
+                          : "rounded-sm bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600"
+                      }
+                    >
                       {item.aktif ? "Aktif" : "Nonaktif"}
                     </span>
                   </TableCell>
@@ -467,7 +481,9 @@ export function InstrumenManagement({ items, standards }: Props) {
                 </SelectTrigger>
                 <SelectContent>
                   {standards
-                    .filter((item) => item.aktif || item.id === selected?.standarId)
+                    .filter(
+                      (item) => item.aktif || item.id === selected?.standarId,
+                    )
                     .map((item) => (
                       <SelectItem
                         key={item.id}
@@ -525,7 +541,9 @@ export function InstrumenManagement({ items, standards }: Props) {
                 required
                 minLength={5}
                 value={form.pertanyaan}
-                onChange={(event) => updateField("pertanyaan", event.target.value)}
+                onChange={(event) =>
+                  updateField("pertanyaan", event.target.value)
+                }
                 rows={3}
                 className="w-full rounded-sm border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 placeholder="Contoh: Apakah dosen menyediakan RPS sebelum perkuliahan dimulai?"
@@ -536,7 +554,9 @@ export function InstrumenManagement({ items, standards }: Props) {
               <Label>Panduan Bukti</Label>
               <textarea
                 value={form.panduanBukti}
-                onChange={(event) => updateField("panduanBukti", event.target.value)}
+                onChange={(event) =>
+                  updateField("panduanBukti", event.target.value)
+                }
                 rows={2}
                 maxLength={1000}
                 className="w-full rounded-sm border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
@@ -573,7 +593,9 @@ export function InstrumenManagement({ items, standards }: Props) {
                 <input
                   type="checkbox"
                   checked={form.wajibBukti}
-                  onChange={(event) => updateField("wajibBukti", event.target.checked)}
+                  onChange={(event) =>
+                    updateField("wajibBukti", event.target.checked)
+                  }
                   className="size-4 accent-primary"
                 />
                 <span>
@@ -596,7 +618,11 @@ export function InstrumenManagement({ items, standards }: Props) {
               Batal
             </Button>
             <Button type="submit" isDisabled={isPending}>
-              {isPending ? "Menyimpan..." : selected ? "Simpan Perubahan" : "Tambah Instrumen"}
+              {isPending
+                ? "Menyimpan..."
+                : selected
+                  ? "Simpan Perubahan"
+                  : "Tambah Instrumen"}
             </Button>
           </DialogFooter>
         </form>

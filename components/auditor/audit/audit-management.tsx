@@ -8,7 +8,6 @@ import {
   Search,
   FileText,
   ExternalLink,
-  Plus,
   Send,
   Save,
   AlertCircle,
@@ -22,16 +21,17 @@ import { Label } from "@/components/ui/label";
 
 import {
   completeAuditAction,
-  createTemuanAction,
   saveAuditItemAction,
 } from "@/app/dashboard/auditor/action";
+import { FindingForm } from "./finding-form";
 
-type HasilItem =
-  | "belum_dinilai"
+export type HasilPenilaian =
   | "sesuai"
   | "tidak_sesuai"
   | "observasi"
   | "tidak_berlaku";
+
+export type HasilItem = HasilPenilaian | "belum_dinilai";
 
 type KategoriTemuan = "mayor" | "minor" | "observasi";
 
@@ -82,11 +82,7 @@ type TemuanData = {
 type AuditData = {
   id: string;
   status:
-    | "dijadwalkan"
-    | "berjalan"
-    | "menunggu_review"
-    | "selesai"
-    | "dibatalkan";
+    "dijadwalkan" | "berjalan" | "menunggu_review" | "selesai" | "dibatalkan";
   tanggalAudit: string | null;
   skor: number | null;
   kesimpulan: string | null;
@@ -138,15 +134,6 @@ const hasilOptions: {
   },
 ];
 
-const kategoriOptions: {
-  value: KategoriTemuan;
-  label: string;
-}[] = [
-  { value: "mayor", label: "Mayor" },
-  { value: "minor", label: "Minor" },
-  { value: "observasi", label: "Observasi" },
-];
-
 const statusAuditLabel: Record<AuditData["status"], string> = {
   dijadwalkan: "Dijadwalkan",
   berjalan: "Sedang berjalan",
@@ -182,8 +169,7 @@ function formatDate(value: Date | string | null) {
 
 function getHasilLabel(hasil: HasilItem) {
   return (
-    hasilOptions.find((item) => item.value === hasil)?.label ??
-    "Belum dinilai"
+    hasilOptions.find((item) => item.value === hasil)?.label ?? "Belum dinilai"
   );
 }
 
@@ -242,9 +228,9 @@ function AuditChecklistItem({
   editable: boolean;
 }) {
   const router = useRouter();
-  const [hasil, setHasil] = useState<
-    Exclude<HasilItem, "belum_dinilai"> | ""
-  >(item.hasil === "belum_dinilai" ? "" : item.hasil);
+  const [hasil, setHasil] = useState<Exclude<HasilItem, "belum_dinilai"> | "">(
+    item.hasil === "belum_dinilai" ? "" : item.hasil,
+  );
 
   const [catatan, setCatatan] = useState(item.catatan ?? "");
   const [isPending, startTransition] = useTransition();
@@ -424,129 +410,6 @@ function AuditChecklistItem({
   );
 }
 
-function FindingForm({ auditId }: { auditId: string }) {
-  const router = useRouter();
-
-  const [kategori, setKategori] =
-    useState<KategoriTemuan>("minor");
-
-  const [deskripsi, setDeskripsi] = useState("");
-  const [akibat, setAkibat] = useState("");
-  const [rekomendasi, setRekomendasi] = useState("");
-  const [isPending, startTransition] = useTransition();
-
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    startTransition(async () => {
-      const result = await createTemuanAction({
-        auditId,
-        kategori,
-        deskripsi,
-        akibat,
-        rekomendasi,
-      });
-
-      if (!result.success) {
-        toast.error(result.message);
-        return;
-      }
-
-      toast.success(result.message);
-
-      setDeskripsi("");
-      setAkibat("");
-      setRekomendasi("");
-
-      router.refresh();
-    });
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4 border-t p-5">
-      <div>
-        <h4 className="text-sm font-semibold">Catat temuan baru</h4>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Temuan akan diteruskan kepada dosen penanggung jawab untuk
-          ditindaklanjuti.
-        </p>
-      </div>
-
-      <div>
-        <Label className="text-xs">Kategori temuan</Label>
-
-        <div className="mt-2 flex flex-wrap gap-2">
-          {kategoriOptions.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => setKategori(option.value)}
-              aria-pressed={kategori === option.value}
-              className={`rounded-sm border px-3 py-2 text-xs font-medium ${
-                kategori === option.value
-                  ? "border-primary bg-primary/5 text-primary"
-                  : "text-muted-foreground hover:bg-muted/50"
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor={`finding-description-${auditId}`}>
-          Deskripsi temuan
-        </Label>
-
-        <Input
-          id={`finding-description-${auditId}`}
-          value={deskripsi}
-          onChange={(event) => setDeskripsi(event.target.value)}
-          placeholder="Jelaskan kondisi atau ketidaksesuaian yang ditemukan..."
-          maxLength={3000}
-          required
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor={`finding-impact-${auditId}`}>
-          Akibat atau dampak
-        </Label>
-
-        <Input
-          id={`finding-impact-${auditId}`}
-          value={akibat}
-          onChange={(event) => setAkibat(event.target.value)}
-          placeholder="Dampak dari kondisi tersebut (opsional)"
-          maxLength={2000}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor={`finding-recommendation-${auditId}`}>
-          Rekomendasi perbaikan
-        </Label>
-
-        <Input
-          id={`finding-recommendation-${auditId}`}
-          value={rekomendasi}
-          onChange={(event) => setRekomendasi(event.target.value)}
-          placeholder="Saran tindakan perbaikan (opsional)"
-          maxLength={2000}
-        />
-      </div>
-
-      <div className="flex justify-end">
-        <Button type="submit" size="sm" isDisabled={isPending}>
-          <Plus className="mr-2 size-4" />
-          {isPending ? "Menyimpan..." : "Simpan temuan"}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 function AuditCard({ item }: { item: AuditData }) {
   const [isPending, startTransition] = useTransition();
 
@@ -620,24 +483,20 @@ function AuditCard({ item }: { item: AuditData }) {
             <div>
               <p className="text-xs text-muted-foreground">Skor sementara</p>
               <p className="mt-1 text-xl font-semibold">
-                {item.skor === null ? "—" : `${item.skor.toFixed(2)}%`}
+                {item.skor === null ? "0.00%" : `${item.skor.toFixed(2)}%`}
               </p>
             </div>
 
             <div>
               <p className="text-xs text-muted-foreground">Temuan</p>
-              <p className="mt-1 text-xl font-semibold">
-                {item.temuan.length}
-              </p>
+              <p className="mt-1 text-xl font-semibold">{item.temuan.length}</p>
             </div>
           </div>
         </div>
 
         <div className="mt-5">
           <div className="mb-2 flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">
-              Progres pemeriksaan
-            </span>
+            <span className="text-muted-foreground">Progres pemeriksaan</span>
             <span className="font-medium">
               {progress.completed}/{progress.total} instrumen
             </span>
@@ -695,10 +554,7 @@ function AuditCard({ item }: { item: AuditData }) {
         {item.temuan.length > 0 ? (
           <div className="space-y-3 px-5 pb-5">
             {item.temuan.map((finding) => (
-              <div
-                key={finding.id}
-                className="rounded-sm border p-4"
-              >
+              <div key={finding.id} className="rounded-sm border p-4">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <p className="font-mono text-xs text-muted-foreground">
@@ -782,9 +638,7 @@ function AuditCard({ item }: { item: AuditData }) {
   );
 }
 
-export function AuditManagement({
-  audits,
-}: Props) {
+export function AuditManagement({ audits }: Props) {
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("semua");
 
@@ -800,8 +654,7 @@ export function AuditManagement({
         item.dosenNama.toLowerCase().includes(keyword);
 
       const matchesStatus =
-        filterStatus === "semua" ||
-        item.status === filterStatus;
+        filterStatus === "semua" || item.status === filterStatus;
 
       return matchesSearch && matchesStatus;
     });
@@ -834,8 +687,8 @@ export function AuditManagement({
             Pelaksanaan Audit
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Kelola pemeriksaan kelas, checklist instrumen, dan temuan audit
-            yang ditugaskan kepada Anda.
+            Kelola pemeriksaan kelas, checklist instrumen, dan temuan audit yang
+            ditugaskan kepada Anda.
           </p>
         </div>
       </div>
@@ -843,9 +696,7 @@ export function AuditManagement({
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-sm border bg-card p-5">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">
-              Total penugasan
-            </p>
+            <p className="text-sm text-muted-foreground">Total penugasan</p>
             <ClipboardCheck className="size-4 text-muted-foreground" />
           </div>
           <p className="mt-2 text-2xl font-semibold">{audits.length}</p>
@@ -853,9 +704,7 @@ export function AuditManagement({
 
         <div className="rounded-sm border bg-card p-5">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">
-              Perlu dikerjakan
-            </p>
+            <p className="text-sm text-muted-foreground">Perlu dikerjakan</p>
             <Clock3 className="size-4 text-muted-foreground" />
           </div>
           <p className="mt-2 text-2xl font-semibold">{activeCount}</p>
@@ -863,9 +712,7 @@ export function AuditManagement({
 
         <div className="rounded-sm border bg-card p-5">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">
-              Menunggu review
-            </p>
+            <p className="text-sm text-muted-foreground">Menunggu review</p>
             <FileText className="size-4 text-muted-foreground" />
           </div>
           <p className="mt-2 text-2xl font-semibold">{waitingCount}</p>
@@ -878,9 +725,7 @@ export function AuditManagement({
             </p>
             <AlertCircle className="size-4 text-muted-foreground" />
           </div>
-          <p className="mt-2 text-2xl font-semibold">
-            {openFindingCount}
-          </p>
+          <p className="mt-2 text-2xl font-semibold">{openFindingCount}</p>
         </div>
       </div>
 

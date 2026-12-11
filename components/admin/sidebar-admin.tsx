@@ -16,8 +16,9 @@ import {
   X,
   Menu,
   ChevronRight,
-  Building,
   ClipboardClock,
+  ListCheck,
+  School,
 } from "lucide-react";
 
 const navigation = [
@@ -52,7 +53,7 @@ const navigation = [
       {
         label: "Kelas",
         href: "/dashboard/admin/kelas",
-        icon: Building,
+        icon: School,
       },
       {
         label: "Periode Akademik",
@@ -72,12 +73,12 @@ const navigation = [
       {
         label: "Instrumen",
         href: "/dashboard/admin/instrumen",
-        icon: ClipboardCheck,
+        icon: ListCheck,
       },
       {
         label: "Standar Mutu",
         href: "/dashboard/admin/standar-mutu",
-        icon: ClipboardCheck,
+        icon: ShieldCheck,
       },
       {
         label: "Periode Audit",
