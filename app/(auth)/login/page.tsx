@@ -95,7 +95,7 @@ export default function LoginPage() {
       <div className="w-full max-w-105 space-y-8">
         {/* Brand */}
         <div className="flex flex-col items-center text-center">
-          <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-slate-900 text-white">
+          <div className="mb-4 flex size-12 items-center justify-center rounded-sm bg-slate-900 text-white">
             <ShieldCheck className="size-6" />
           </div>
 
