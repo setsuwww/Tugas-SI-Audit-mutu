@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useRouter } from "next/navigation";
@@ -26,9 +25,7 @@ export function HeaderAdmin({ name, email }: HeaderAdminProps) {
         <SidebarAdminMobile />
 
         <div>
-          <p className="text-sm font-semibold text-slate-900">
-            Administrator
-          </p>
+          <p className="text-sm font-semibold text-slate-900">Administrator</p>
           <p className="hidden text-xs text-slate-500 sm:block">
             Sistem Informasi Audit Mutu Perkuliahan
           </p>
