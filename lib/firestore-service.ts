@@ -17,8 +17,32 @@ import {
   writeBatch,
   type QueryConstraint,
 } from "firebase/firestore";
+import { z } from "zod";
 import { auth, db } from "@/lib/firebase";
 import { handleFirestoreError, OperationType } from "@/lib/firestore-errors";
+
+const safeHttpUrlSchema = z
+  .string()
+  .trim()
+  .min(8, "Tautan URL tidak valid.")
+  .max(500, "Tautan URL maksimal 500 karakter.")
+  .refine(
+    (v) => v.startsWith("https://") || v.startsWith("http://"),
+    "Tautan bukti harus diawali https:// atau http://",
+  );
+
+const instrumenSchema = z.object({
+  standarId: z.string().min(1, "Standar mutu wajib dipilih."),
+  kode: z.string().trim().min(2, "Kode instrumen minimal 2 karakter.").max(40),
+  pertanyaan: z.string().trim().min(5, "Pertanyaan minimal 5 karakter.").max(1000),
+  bobot: z.number().int().min(1).max(100),
+  urutan: z.number().int().min(0).max(1000),
+});
+
+const bulkAuditAssignmentSchema = z.object({
+  kelasId: z.string().min(1),
+  auditorId: z.string().min(1),
+});
 import type {
   AuditDoc,
   AuditItemDoc,
@@ -452,25 +476,51 @@ export async function saveStandarMutu(data: {
   }
 }
 export async function deleteStandarMutu(id: string) {
-  try { await deleteDoc(doc(db, "standar_mutu", id)); }
-  catch (error) { handleFirestoreError(error, OperationType.DELETE, `standar_mutu/${id}`, auth.currentUser); }
+  try {
+    const used = await listCollection<InstrumenDoc>(
+      "instrumen",
+      [where("standarId", "==", id)],
+      1,
+    );
+    if (used.length > 0) {
+      throw new Error(
+        "Standar mutu tidak dapat dihapus karena masih memiliki instrumen. Silakan nonaktifkan status standar mutu.",
+      );
+    }
+    await deleteDoc(doc(db, "standar_mutu", id));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("tidak dapat dihapus")) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.DELETE, `standar_mutu/${id}`, auth.currentUser);
+  }
 }
 
 export const listInstrumen = () => listCollection<InstrumenDoc>("instrumen", [], 100);
 export async function saveInstrumen(data: Omit<InstrumenDoc, "id" | "createdAt" | "updatedAt"> & { id?: string }) {
+  const parsed = instrumenSchema.safeParse({
+    standarId: data.standarId,
+    kode: data.kode,
+    pertanyaan: data.pertanyaan,
+    bobot: Math.trunc(data.bobot),
+    urutan: Math.trunc(data.urutan),
+  });
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message ?? "Data instrumen tidak valid.");
+  }
   const id = data.id || generateId("ins");
   try {
     const ref = doc(db, "instrumen", id);
     const payload = cleanOptional({
-      standarId: data.standarId,
+      standarId: parsed.data.standarId,
       standarKode: data.standarKode?.slice(0, 40),
-      kode: data.kode.trim().toUpperCase().slice(0, 40),
+      kode: parsed.data.kode.toUpperCase(),
       kategori: data.kategori,
-      pertanyaan: data.pertanyaan.trim().slice(0, 1000),
+      pertanyaan: parsed.data.pertanyaan,
       panduanBukti: data.panduanBukti?.trim().slice(0, 1000),
-      bobot: Math.max(1, Math.min(100, Math.trunc(data.bobot))),
+      bobot: parsed.data.bobot,
       wajibBukti: data.wajibBukti,
-      urutan: Math.max(0, Math.min(1000, Math.trunc(data.urutan))),
+      urutan: parsed.data.urutan,
       aktif: data.aktif,
       updatedAt: serverTimestamp(),
     });
@@ -482,8 +532,24 @@ export async function saveInstrumen(data: Omit<InstrumenDoc, "id" | "createdAt" 
   }
 }
 export async function deleteInstrumen(id: string) {
-  try { await deleteDoc(doc(db, "instrumen", id)); }
-  catch (error) { handleFirestoreError(error, OperationType.DELETE, `instrumen/${id}`, auth.currentUser); }
+  try {
+    const used = await listCollection<AuditItemDoc>(
+      "audit_item",
+      [where("instrumenId", "==", id)],
+      1,
+    );
+    if (used.length > 0) {
+      throw new Error(
+        "Instrumen tidak dapat dihapus karena sudah digunakan dalam riwayat audit. Silakan nonaktifkan instrumen saja.",
+      );
+    }
+    await deleteDoc(doc(db, "instrumen", id));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("tidak dapat dihapus")) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.DELETE, `instrumen/${id}`, auth.currentUser);
+  }
 }
 
 // === Periode Audit ===
@@ -530,12 +596,27 @@ export async function createAuditWithItems(input: {
   auditorNama: string;
   tanggalAudit?: string;
   instrumenList: InstrumenDoc[];
+  standarList?: StandarMutuDoc[];
 }): Promise<string> {
   if (input.auditorId === input.kelas.dosenId) {
     throw new Error("Auditor tidak boleh mengaudit kelas yang diampunya sendiri.");
   }
-  const auditId = generateId("audit");
+  const auditId = `${input.periodeAuditId}__${input.kelas.id}`;
   try {
+    const existingSnap = await getDoc(doc(db, "audit", auditId));
+    if (existingSnap.exists()) {
+      throw new Error(
+        "Kelas ini sudah memiliki audit pada periode audit yang dipilih.",
+      );
+    }
+
+    const activeStandarIds = input.standarList
+      ? new Set(input.standarList.filter((s) => s.aktif).map((s) => s.id))
+      : null;
+    const activeInstrumen = input.instrumenList
+      .filter((i) => i.aktif && (!activeStandarIds || activeStandarIds.has(i.standarId)))
+      .slice(0, 50);
+
     const batch = writeBatch(db);
     batch.set(
       doc(db, "audit", auditId),
@@ -559,7 +640,6 @@ export async function createAuditWithItems(input: {
       }),
     );
 
-    const activeInstrumen = input.instrumenList.filter((i) => i.aktif).slice(0, 30);
     for (const ins of activeInstrumen) {
       const itemId = `${auditId}__${ins.id}`;
       batch.set(
@@ -587,13 +667,211 @@ export async function createAuditWithItems(input: {
     await batch.commit();
     return auditId;
   } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.includes("sudah memiliki audit")
+    ) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, `audit/${auditId}`, auth.currentUser);
   }
 }
 
+export async function generateAuditMassal(input: {
+  periodeAudit: PeriodeAuditDoc;
+  assignments: Array<{ kelas: KelasDoc; auditor: UserRecord }>;
+  instrumenList: InstrumenDoc[];
+  standarList: StandarMutuDoc[];
+  tanggalAudit?: string;
+  actorId: string;
+  actorNama?: string;
+}): Promise<{ createdAudits: number; createdItems: number; skippedAudits: number }> {
+  if (
+    input.periodeAudit.status === "selesai" ||
+    input.periodeAudit.status === "ditutup"
+  ) {
+    throw new Error(
+      "Periode audit yang sudah selesai atau ditutup tidak dapat dibuatkan audit baru.",
+    );
+  }
+  if (input.assignments.length === 0) {
+    throw new Error("Tidak ada kelas yang ditugaskan auditor.");
+  }
+
+  for (const row of input.assignments) {
+    const parsed = bulkAuditAssignmentSchema.safeParse({
+      kelasId: row.kelas.id,
+      auditorId: row.auditor.uid,
+    });
+    if (!parsed.success) {
+      throw new Error("Setiap kelas wajib memiliki auditor yang valid.");
+    }
+    if (!row.auditor.aktif) {
+      throw new Error(`Auditor ${row.auditor.name} berstatus nonaktif.`);
+    }
+    if (row.auditor.role !== "auditor" && row.auditor.role !== "admin") {
+      throw new Error(`${row.auditor.name} bukan pengguna dengan role auditor.`);
+    }
+    if (row.auditor.uid === row.kelas.dosenId) {
+      throw new Error(
+        `Auditor ${row.auditor.name} tidak boleh mengaudit kelas yang diampunya sendiri (${row.kelas.kodeMK} - ${row.kelas.namaKelas}).`,
+      );
+    }
+  }
+
+  const activeStandarIds = new Set(
+    input.standarList.filter((s) => s.aktif).map((s) => s.id),
+  );
+  const activeInstrumen = input.instrumenList
+    .filter((i) => i.aktif && activeStandarIds.has(i.standarId))
+    .sort((a, b) => a.urutan - b.urutan);
+
+  if (activeInstrumen.length === 0) {
+    throw new Error(
+      "Tidak ada instrumen aktif dari standar mutu aktif. Aktifkan minimal 1 standar & instrumen terlebih dahulu.",
+    );
+  }
+
+  try {
+    const existingAudits = await listAudits([
+      where("periodeAuditId", "==", input.periodeAudit.id),
+    ]);
+    const existingIds = new Set(existingAudits.map((a) => a.id));
+
+    let createdAudits = 0;
+    let createdItems = 0;
+    let skippedAudits = 0;
+
+    // Kumpulkan semua operasi lalu tulis dalam batch <= 400 operasi
+    let batch = writeBatch(db);
+    let opsInBatch = 0;
+
+    const flushIfNeeded = async (needed: number) => {
+      if (opsInBatch + needed > 400) {
+        await batch.commit();
+        batch = writeBatch(db);
+        opsInBatch = 0;
+      }
+    };
+
+    for (const { kelas, auditor } of input.assignments) {
+      const auditId = `${input.periodeAudit.id}__${kelas.id}`;
+      if (existingIds.has(auditId)) {
+        skippedAudits++;
+        continue;
+      }
+
+      await flushIfNeeded(1 + activeInstrumen.length);
+      batch.set(
+        doc(db, "audit", auditId),
+        cleanOptional({
+          periodeAuditId: input.periodeAudit.id,
+          periodeAuditNama: input.periodeAudit.nama.slice(0, 120),
+          batasTindakanKorektifHari: input.periodeAudit.batasTindakanKorektifHari,
+          kelasId: kelas.id,
+          kodeMK: kelas.kodeMK,
+          namaMK: kelas.namaMK,
+          namaKelas: kelas.namaKelas,
+          prodiNama: kelas.prodiNama,
+          dosenId: kelas.dosenId,
+          dosenNama: kelas.dosenNama,
+          auditorId: auditor.uid,
+          auditorNama: auditor.name.slice(0, 120),
+          tanggalAudit: input.tanggalAudit,
+          status: "dijadwalkan",
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }),
+      );
+      opsInBatch++;
+      createdAudits++;
+
+      for (const ins of activeInstrumen) {
+        const itemId = `${auditId}__${ins.id}`;
+        batch.set(
+          doc(db, "audit_item", itemId),
+          cleanOptional({
+            auditId,
+            kelasId: kelas.id,
+            dosenId: kelas.dosenId,
+            auditorId: auditor.uid,
+            instrumenId: ins.id,
+            kodeInstrumen: ins.kode,
+            kategori: ins.kategori,
+            pertanyaanSnapshot: ins.pertanyaan,
+            panduanBukti: ins.panduanBukti,
+            bobotSnapshot: ins.bobot,
+            wajibBukti: ins.wajibBukti,
+            urutan: ins.urutan,
+            hasil: "belum_dinilai",
+            catatan: "",
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          }),
+        );
+        opsInBatch++;
+        createdItems++;
+      }
+    }
+
+    if (createdAudits > 0) {
+      await flushIfNeeded(2);
+      batch.update(doc(db, "periode_audit", input.periodeAudit.id), {
+        status: "berjalan",
+        updatedAt: serverTimestamp(),
+      });
+      opsInBatch++;
+
+      const logId = generateId("log");
+      batch.set(
+        doc(db, "log_aktivitas", logId),
+        cleanOptional({
+          actorId: input.actorId,
+          actorNama: input.actorNama?.slice(0, 120),
+          aksi: "audit.generate_massal",
+          entitas: "periode_audit",
+          entitasId: input.periodeAudit.id,
+          detail: `Generate massal ${createdAudits} audit & ${createdItems} item checklist (${skippedAudits} dilewati).`,
+          createdAt: serverTimestamp(),
+        }),
+      );
+      opsInBatch++;
+    }
+
+    if (opsInBatch > 0) {
+      await batch.commit();
+    }
+
+    return { createdAudits, createdItems, skippedAudits };
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `periode_audit/${input.periodeAudit.id}`,
+      auth.currentUser,
+    );
+  }
+}
+
 export async function deleteAudit(id: string) {
-  try { await deleteDoc(doc(db, "audit", id)); }
-  catch (error) { handleFirestoreError(error, OperationType.DELETE, `audit/${id}`, auth.currentUser); }
+  try {
+    const used = await listCollection<TemuanDoc>(
+      "temuan",
+      [where("auditId", "==", id)],
+      1,
+    );
+    if (used.length > 0) {
+      throw new Error(
+        "Audit tidak dapat dihapus karena sudah memiliki temuan audit tercatat.",
+      );
+    }
+    await deleteDoc(doc(db, "audit", id));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("tidak dapat dihapus")) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.DELETE, `audit/${id}`, auth.currentUser);
+  }
 }
 
 export function hitungSkorAudit(items: AuditItemDoc[]): number | null {
@@ -679,10 +957,11 @@ export async function createBukti(input: {
   url: string;
   keterangan?: string;
 }): Promise<string> {
-  const trimmedUrl = input.url.trim();
-  if (!trimmedUrl.startsWith("https://") && !trimmedUrl.startsWith("http://")) {
-    throw new Error("Tautan bukti harus diawali https:// atau http://");
+  const urlParsed = safeHttpUrlSchema.safeParse(input.url);
+  if (!urlParsed.success) {
+    throw new Error(urlParsed.error.issues[0]?.message ?? "Tautan bukti tidak valid.");
   }
+  const trimmedUrl = urlParsed.data;
   const id = generateId("bukti");
   try {
     await setDoc(

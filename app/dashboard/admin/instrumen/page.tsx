@@ -200,9 +200,17 @@ export default function AdminInstrumenPage() {
                         variant="outline"
                         size="sm"
                         onPress={async () => {
-                          await deleteInstrumen(item.id);
-                          toast.success("Instrumen dihapus.");
-                          await loadData();
+                          try {
+                            await deleteInstrumen(item.id);
+                            toast.success("Instrumen dihapus.");
+                            await loadData();
+                          } catch (err) {
+                            toast.error(
+                              err instanceof Error
+                                ? err.message
+                                : "Gagal menghapus instrumen.",
+                            );
+                          }
                         }}
                       >
                         <Trash2 size={14} className="text-red-600" />

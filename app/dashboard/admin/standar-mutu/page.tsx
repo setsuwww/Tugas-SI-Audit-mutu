@@ -151,9 +151,17 @@ export default function AdminStandarMutuPage() {
                         variant="outline"
                         size="sm"
                         onPress={async () => {
-                          await deleteStandarMutu(item.id);
-                          toast.success("Standar dihapus.");
-                          await loadData();
+                          try {
+                            await deleteStandarMutu(item.id);
+                            toast.success("Standar dihapus.");
+                            await loadData();
+                          } catch (err) {
+                            toast.error(
+                              err instanceof Error
+                                ? err.message
+                                : "Gagal menghapus standar mutu.",
+                            );
+                          }
                         }}
                       >
                         <Trash2 size={14} className="text-red-600" />

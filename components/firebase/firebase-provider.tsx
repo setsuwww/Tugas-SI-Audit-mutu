@@ -10,13 +10,11 @@ import {
   type ReactNode,
 } from "react";
 import {
-  createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
-  updateProfile,
   type User,
 } from "firebase/auth";
 import { doc, getDoc, serverTimestamp, setDoc, Timestamp } from "firebase/firestore";
@@ -36,7 +34,6 @@ export type FirebaseContextValue = {
   syncError: string | null;
   signInWithGoogle: () => Promise<User>;
   signInWithEmail: (email: string, password: string) => Promise<User>;
-  registerWithEmail: (name: string, email: string, password: string) => Promise<User>;
   resendVerificationEmail: () => Promise<void>;
   reloadAuthUser: () => Promise<User | null>;
   logout: () => Promise<void>;
@@ -222,19 +219,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     [loadOrCreateProfile],
   );
 
-  const registerWithEmail = useCallback(
-    async (name: string, email: string, password: string) => {
-      setSyncError(null);
-      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-      if (name.trim()) {
-        await updateProfile(cred.user, { displayName: name.trim() });
-      }
-      await sendEmailVerification(cred.user);
-      return cred.user;
-    },
-    [],
-  );
-
   const resendVerificationEmail = useCallback(async () => {
     if (!auth.currentUser) throw new Error("Anda belum login.");
     await sendEmailVerification(auth.currentUser);
@@ -301,7 +285,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       syncError,
       signInWithGoogle,
       signInWithEmail,
-      registerWithEmail,
       resendVerificationEmail,
       reloadAuthUser,
       logout,
@@ -319,7 +302,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       syncError,
       signInWithGoogle,
       signInWithEmail,
-      registerWithEmail,
       resendVerificationEmail,
       reloadAuthUser,
       logout,

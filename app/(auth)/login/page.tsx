@@ -6,7 +6,6 @@ import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react";
-import { toast } from "sonner";
 
 import { useFirebase } from "@/components/firebase/firebase-provider";
 import { DASHBOARD_BY_ROLE } from "@/lib/sipmi-types";
@@ -35,14 +34,15 @@ function mapFirebaseAuthError(error: unknown): string {
     typeof error === "object" && error !== null && "code" in error
       ? String((error as { code?: string }).code)
       : "";
-  if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+  if (
+    code === "auth/invalid-credential" ||
+    code === "auth/wrong-password" ||
+    code === "auth/user-not-found"
+  ) {
     return "Email atau password tidak valid.";
   }
-  if (code === "auth/email-already-in-use") {
-    return "Email sudah terdaftar. Silakan masuk.";
-  }
   if (code === "auth/operation-not-allowed") {
-    return "Login Email/Password belum diaktifkan di Firebase Console. Aktifkan di Authentication → Sign-in method, atau gunakan Login Google.";
+    return "Login Email/Password belum aktif pada project Firebase aplikasi ini. Periksa Authentication → Sign-in method, atau gunakan Login Google.";
   }
   if (code === "auth/too-many-requests") {
     return "Terlalu banyak percobaan login. Silakan coba beberapa saat lagi.";
@@ -55,20 +55,12 @@ function mapFirebaseAuthError(error: unknown): string {
 
 export default function LoginPage() {
   const router = useRouter();
-  const {
-    signInWithGoogle,
-    signInWithEmail,
-    registerWithEmail,
-    refreshProfile,
-  } = useFirebase();
+  const { signInWithGoogle, signInWithEmail, refreshProfile } = useFirebase();
 
-  const [mode, setMode] = useState<"login" | "register">("login");
-  const [name, setName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [loginError, setLoginError] = useState("");
-  const [infoMessage, setInfoMessage] = useState("");
 
   const {
     register,
@@ -85,23 +77,8 @@ export default function LoginPage() {
   async function onSubmit(values: LoginValues) {
     setIsLoading(true);
     setLoginError("");
-    setInfoMessage("");
 
     try {
-      if (mode === "register") {
-        if (name.trim().length < 2) {
-          setLoginError("Nama lengkap minimal 2 karakter.");
-          return;
-        }
-        await registerWithEmail(name.trim(), values.email, values.password);
-        toast.success("Akun dibuat. Silakan cek email untuk verifikasi.");
-        setInfoMessage(
-          "Pendaftaran berhasil. Tautan verifikasi sudah dikirim ke email Anda.",
-        );
-        router.replace("/dashboard/mahasiswa");
-        return;
-      }
-
       const loggedUser = await signInWithEmail(values.email, values.password);
       if (!loggedUser.emailVerified) {
         router.replace("/dashboard/mahasiswa");
@@ -111,10 +88,6 @@ export default function LoginPage() {
       const prof = await refreshProfile();
       if (!prof) {
         setLoginError("Profil pengguna gagal dimuat dari Firestore.");
-        return;
-      }
-      if (!prof.aktif) {
-        router.replace(DASHBOARD_BY_ROLE[prof.role] ?? "/dashboard/mahasiswa");
         return;
       }
       router.replace(DASHBOARD_BY_ROLE[prof.role] ?? "/dashboard/mahasiswa");
@@ -128,7 +101,6 @@ export default function LoginPage() {
   async function handleGoogleLogin() {
     setIsGoogleLoading(true);
     setLoginError("");
-    setInfoMessage("");
     try {
       await signInWithGoogle();
       const prof = await refreshProfile();
@@ -164,13 +136,11 @@ export default function LoginPage() {
         <Card className="border-slate-200 shadow-sm">
           <CardHeader className="space-y-1 pb-5">
             <CardTitle className="text-xl font-semibold tracking-tight">
-              {mode === "login" ? "Selamat datang" : "Daftar akun baru"}
+              Masuk ke SIPMI
             </CardTitle>
 
             <CardDescription>
-              {mode === "login"
-                ? "Masuk menggunakan Firebase Authentication untuk melanjutkan."
-                : "Akun baru terdaftar sebagai Mahasiswa dan memerlukan verifikasi email."}
+              Gunakan akun yang telah didaftarkan oleh Administrator.
             </CardDescription>
           </CardHeader>
 
@@ -192,20 +162,6 @@ export default function LoginPage() {
             </div>
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-              {mode === "register" && (
-                <div className="space-y-2">
-                  <Label htmlFor="name">Nama Lengkap</Label>
-                  <Input
-                    id="name"
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Nama lengkap sesuai identitas"
-                    disabled={isLoading}
-                  />
-                </div>
-              )}
-
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input
@@ -229,9 +185,7 @@ export default function LoginPage() {
                     id="password"
                     type={showPassword ? "text" : "password"}
                     placeholder="Minimal 6 karakter"
-                    autoComplete={
-                      mode === "login" ? "current-password" : "new-password"
-                    }
+                    autoComplete="current-password"
                     disabled={isLoading}
                     aria-invalid={!!errors.password}
                     className="pr-10"
@@ -264,54 +218,19 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {infoMessage && (
-                <div className="rounded-sm border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-700">
-                  {infoMessage}
-                </div>
-              )}
-
-              <Button type="submit" className="w-full" isDisabled={isLoading || isGoogleLoading}>
-                {isLoading
-                  ? "Memproses..."
-                  : mode === "login"
-                    ? "Masuk"
-                    : "Daftar Akun"}
+              <Button
+                type="submit"
+                className="w-full"
+                isDisabled={isLoading || isGoogleLoading}
+              >
+                {isLoading ? "Memproses..." : "Masuk"}
               </Button>
             </form>
 
-            <div className="border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
-              {mode === "login" ? (
-                <>
-                  Belum memiliki akun?{" "}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode("register");
-                      setLoginError("");
-                      setInfoMessage("");
-                    }}
-                    className="font-medium text-slate-900 underline underline-offset-2"
-                  >
-                    Daftar sebagai Mahasiswa
-                  </button>
-                </>
-              ) : (
-                <>
-                  Sudah punya akun?{" "}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode("login");
-                      setLoginError("");
-                      setInfoMessage("");
-                    }}
-                    className="font-medium text-slate-900 underline underline-offset-2"
-                  >
-                    Masuk di sini
-                  </button>
-                </>
-              )}
-            </div>
+            <p className="border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+              Pendaftaran akun mandiri dinonaktifkan. Hubungi Administrator bila
+              membutuhkan akses.
+            </p>
           </CardContent>
         </Card>
 
