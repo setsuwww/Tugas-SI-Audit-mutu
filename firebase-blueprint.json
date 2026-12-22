@@ -2,13 +2,15 @@
   "entities": {
     "UserPublic": {
       "title": "UserPublic",
-      "description": "Public display profile for SIPMI users (no PII).",
+      "description": "Profil publik pengguna SIPMI tanpa PII.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 2, "maxLength": 120 },
         "role": { "type": "string", "enum": ["admin", "auditor", "dosen", "mahasiswa", "pimpinan"] },
+        "prodiId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "prodiNama": { "type": "string", "maxLength": 120 },
+        "angkatan": { "type": "integer" },
         "aktif": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -17,70 +19,228 @@
     },
     "UserPrivate": {
       "title": "UserPrivate",
-      "description": "Private PII record isolated per user.",
+      "description": "Data PII pengguna yang terisolasi pada subkoleksi private.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
         "nidnNim": { "type": "string", "maxLength": 40 },
         "telepon": { "type": "string", "maxLength": 30 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "updatedAt"]
     },
-    "Kelas": {
-      "title": "Kelas",
-      "description": "Kelas perkuliahan yang menjadi objek audit mutu.",
+    "Prodi": {
+      "title": "Prodi",
+      "description": "Program studi akademik.",
       "type": "object",
       "properties": {
-        "kodeMK": { "type": "string", "minLength": 2, "maxLength": 32 },
-        "namaMK": { "type": "string", "minLength": 2, "maxLength": 160 },
-        "namaKelas": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "sks": { "type": "integer" },
-        "prodiNama": { "type": "string", "maxLength": 120 },
-        "tahunAkademik": { "type": "string", "maxLength": 20 },
-        "semester": { "type": "string", "enum": ["ganjil", "genap"] },
-        "jadwal": { "type": "string", "maxLength": 120 },
-        "dosenId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "dosenNama": { "type": "string", "maxLength": 120 },
+        "kode": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "nama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "fakultas": { "type": "string", "maxLength": 120 },
+        "jenjang": { "type": "string", "maxLength": 20 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["kodeMK", "namaMK", "namaKelas", "sks", "dosenId", "dosenNama", "createdAt", "updatedAt"]
+      "required": ["kode", "nama", "createdAt", "updatedAt"]
+    },
+    "PeriodeAkademik": {
+      "title": "PeriodeAkademik",
+      "description": "Periode tahun akademik dan semester.",
+      "type": "object",
+      "properties": {
+        "tahun": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "semester": { "type": "string", "enum": ["ganjil", "genap"] },
+        "aktif": { "type": "boolean" },
+        "tanggalMulai": { "type": "string", "maxLength": 20 },
+        "tanggalSelesai": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tahun", "semester", "aktif", "createdAt", "updatedAt"]
+    },
+    "MataKuliah": {
+      "title": "MataKuliah",
+      "description": "Master mata kuliah per program studi.",
+      "type": "object",
+      "properties": {
+        "kode": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "nama": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "sks": { "type": "integer" },
+        "semesterPaket": { "type": "integer" },
+        "prodiId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "prodiNama": { "type": "string", "maxLength": 120 },
+        "deskripsi": { "type": "string", "maxLength": 1000 },
+        "aktif": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kode", "nama", "sks", "prodiId", "aktif", "createdAt", "updatedAt"]
+    },
+    "Kelas": {
+      "title": "Kelas",
+      "description": "Kelas perkuliahan yang menjadi objek audit.",
+      "type": "object",
+      "properties": {
+        "mataKuliahId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kodeMK": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "namaMK": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "sks": { "type": "integer" },
+        "periodeAkademikId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tahunAkademik": { "type": "string", "maxLength": 20 },
+        "semester": { "type": "string", "enum": ["ganjil", "genap"] },
+        "prodiId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "prodiNama": { "type": "string", "maxLength": 120 },
+        "namaKelas": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "kuota": { "type": "integer" },
+        "jadwal": { "type": "string", "maxLength": 120 },
+        "jumlahPertemuanRencana": { "type": "integer" },
+        "dosenId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dosenNama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mataKuliahId", "kodeMK", "namaMK", "sks", "periodeAkademikId", "namaKelas", "dosenId", "dosenNama", "createdAt", "updatedAt"]
+    },
+    "PendaftaranKelas": {
+      "title": "PendaftaranKelas",
+      "description": "Relasi pendaftaran mahasiswa ke kelas.",
+      "type": "object",
+      "properties": {
+        "kelasId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mahasiswaId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mahasiswaNama": { "type": "string", "maxLength": 120 },
+        "nilaiAkhir": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kelasId", "mahasiswaId", "createdAt"]
+    },
+    "StandarMutu": {
+      "title": "StandarMutu",
+      "description": "Standar penjaminan mutu internal.",
+      "type": "object",
+      "properties": {
+        "kode": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "nama": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "deskripsi": { "type": "string", "maxLength": 1000 },
+        "acuan": { "type": "string", "maxLength": 120 },
+        "aktif": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kode", "nama", "aktif", "createdAt", "updatedAt"]
+    },
+    "Instrumen": {
+      "title": "Instrumen",
+      "description": "Instrumen checklist audit mutu pembelajaran.",
+      "type": "object",
+      "properties": {
+        "standarId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "standarKode": { "type": "string", "maxLength": 40 },
+        "kode": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "kategori": { "type": "string", "enum": ["rps", "pelaksanaan", "kehadiran", "penilaian", "evaluasi", "lainnya"] },
+        "pertanyaan": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "panduanBukti": { "type": "string", "maxLength": 1000 },
+        "bobot": { "type": "integer" },
+        "wajibBukti": { "type": "boolean" },
+        "urutan": { "type": "integer" },
+        "aktif": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["standarId", "kode", "kategori", "pertanyaan", "bobot", "wajibBukti", "urutan", "aktif", "createdAt", "updatedAt"]
+    },
+    "PeriodeAudit": {
+      "title": "PeriodeAudit",
+      "description": "Jadwal periode pelaksanaan AMI.",
+      "type": "object",
+      "properties": {
+        "nama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "periodeAkademikId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tanggalMulai": { "type": "string", "maxLength": 20 },
+        "tanggalSelesai": { "type": "string", "maxLength": 20 },
+        "batasTindakanKorektifHari": { "type": "integer" },
+        "status": { "type": "string", "enum": ["draft", "berjalan", "selesai", "ditutup"] },
+        "catatan": { "type": "string", "maxLength": 1000 },
+        "dibuatOleh": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nama", "periodeAkademikId", "tanggalMulai", "tanggalSelesai", "batasTindakanKorektifHari", "status", "createdAt", "updatedAt"]
     },
     "Audit": {
       "title": "Audit",
-      "description": "Rekaman pelaksanaan audit mutu per kelas.",
+      "description": "Pelaksanaan audit mutu satu kelas pada periode audit tertentu.",
       "type": "object",
       "properties": {
-        "kelasId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "dosenId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "auditorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "periodeAuditNama": { "type": "string", "maxLength": 120 },
+        "periodeAuditId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodeAuditNama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "batasTindakanKorektifHari": { "type": "integer" },
+        "kelasId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kodeMK": { "type": "string", "maxLength": 32 },
+        "namaMK": { "type": "string", "maxLength": 160 },
+        "namaKelas": { "type": "string", "maxLength": 32 },
+        "prodiNama": { "type": "string", "maxLength": 120 },
+        "dosenId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dosenNama": { "type": "string", "maxLength": 120 },
+        "auditorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "auditorNama": { "type": "string", "maxLength": 120 },
+        "tanggalAudit": { "type": "string", "maxLength": 20 },
         "status": { "type": "string", "enum": ["dijadwalkan", "berjalan", "menunggu_review", "selesai", "dibatalkan"] },
         "skor": { "type": "number" },
         "kesimpulan": { "type": "string", "maxLength": 2000 },
+        "selesaiPada": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["kelasId", "dosenId", "auditorId", "periodeAuditNama", "status", "createdAt", "updatedAt"]
+      "required": ["periodeAuditId", "periodeAuditNama", "kelasId", "dosenId", "auditorId", "status", "createdAt", "updatedAt"]
+    },
+    "AuditItem": {
+      "title": "AuditItem",
+      "description": "Item penilaian checklist dalam suatu audit.",
+      "type": "object",
+      "properties": {
+        "auditId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kelasId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dosenId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "auditorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instrumenId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kodeInstrumen": { "type": "string", "maxLength": 40 },
+        "kategori": { "type": "string", "maxLength": 40 },
+        "pertanyaanSnapshot": { "type": "string", "maxLength": 1000 },
+        "panduanBukti": { "type": "string", "maxLength": 1000 },
+        "bobotSnapshot": { "type": "integer" },
+        "wajibBukti": { "type": "boolean" },
+        "urutan": { "type": "integer" },
+        "hasil": { "type": "string", "enum": ["belum_dinilai", "sesuai", "tidak_sesuai", "observasi", "tidak_berlaku"] },
+        "catatan": { "type": "string", "maxLength": 2000 },
+        "dinilaiOleh": { "type": "string", "maxLength": 128 },
+        "dinilaiOlehNama": { "type": "string", "maxLength": 120 },
+        "dinilaiPada": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["auditId", "kelasId", "dosenId", "auditorId", "instrumenId", "kodeInstrumen", "pertanyaanSnapshot", "bobotSnapshot", "hasil", "createdAt", "updatedAt"]
     },
     "Bukti": {
       "title": "Bukti",
-      "description": "Metadata bukti pembelajaran atau bukti perbaikan.",
+      "description": "Metadata bukti pembelajaran atau bukti perbaikan (berupa tautan URL dokumen).",
       "type": "object",
       "properties": {
-        "kelasId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kelasId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "auditItemId": { "type": "string", "maxLength": 128 },
+        "tindakanId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "diunggahOlehNama": { "type": "string", "maxLength": 120 },
         "kategoriBukti": { "type": "string", "enum": ["pembelajaran", "perbaikan"] },
         "tipe": { "type": "string", "enum": ["rps", "absensi", "nilai", "materi", "soal_ujian", "berita_acara", "bukti_perbaikan", "lainnya"] },
         "namaFile": { "type": "string", "minLength": 1, "maxLength": 200 },
         "url": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "isExternalLink": { "type": "boolean" },
         "keterangan": { "type": "string", "maxLength": 1000 },
-        "tindakanId": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["kelasId", "ownerId", "kategoriBukti", "tipe", "namaFile", "url", "createdAt"]
+      "required": ["kelasId", "ownerId", "diunggahOlehNama", "kategoriBukti", "tipe", "namaFile", "url", "isExternalLink", "createdAt"]
     },
     "Temuan": {
       "title": "Temuan",
@@ -88,15 +248,20 @@
       "type": "object",
       "properties": {
         "kode": { "type": "string", "minLength": 3, "maxLength": 40 },
-        "auditId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "kelasId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "dosenId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "auditorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "auditId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kelasId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dosenId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "auditorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dibuatOlehNama": { "type": "string", "maxLength": 120 },
+        "auditItemId": { "type": "string", "maxLength": 128 },
+        "kodeInstrumen": { "type": "string", "maxLength": 40 },
         "kategori": { "type": "string", "enum": ["mayor", "minor", "observasi"] },
         "deskripsi": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "akibat": { "type": "string", "maxLength": 2000 },
         "rekomendasi": { "type": "string", "maxLength": 2000 },
         "status": { "type": "string", "enum": ["terbuka", "menunggu_tindakan", "dalam_perbaikan", "menunggu_verifikasi", "ditutup"] },
         "tenggat": { "type": "string", "maxLength": 20 },
+        "ditutupPada": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -104,41 +269,71 @@
     },
     "TindakanKorektif": {
       "title": "TindakanKorektif",
-      "description": "Rencana dan pelaksanaan tindakan korektif dosen.",
+      "description": "Rencana dan pelaksanaan tindakan korektif oleh dosen.",
       "type": "object",
       "properties": {
-        "temuanId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "penanggungJawabId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "temuanId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "temuanKode": { "type": "string", "maxLength": 40 },
+        "kelasId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "auditorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "penanggungJawabId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "penanggungJawabNama": { "type": "string", "maxLength": 120 },
         "akarMasalah": { "type": "string", "minLength": 5, "maxLength": 2000 },
         "koreksi": { "type": "string", "minLength": 5, "maxLength": 2000 },
         "tindakanPencegahan": { "type": "string", "maxLength": 2000 },
         "catatanPelaksanaan": { "type": "string", "maxLength": 2000 },
-        "batasWaktu": { "type": "string", "maxLength": 20 },
+        "catatanPersetujuan": { "type": "string", "maxLength": 2000 },
+        "batasWaktu": { "type": "string", "minLength": 4, "maxLength": 20 },
         "status": { "type": "string", "enum": ["draft", "diajukan", "disetujui", "dikerjakan", "selesai", "ditolak"] },
+        "riwayat": { "type": "array" },
+        "diajukanPada": { "type": "string", "format": "date-time" },
+        "selesaiPada": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["temuanId", "penanggungJawabId", "akarMasalah", "koreksi", "batasWaktu", "status", "createdAt", "updatedAt"]
+      "required": ["temuanId", "kelasId", "auditorId", "penanggungJawabId", "akarMasalah", "koreksi", "batasWaktu", "status", "createdAt", "updatedAt"]
+    },
+    "Verifikasi": {
+      "title": "Verifikasi",
+      "description": "Hasil verifikasi efektivitas tindakan korektif oleh auditor.",
+      "type": "object",
+      "properties": {
+        "tindakanId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "temuanId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kelasId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dosenId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verifikatorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verifikatorNama": { "type": "string", "maxLength": 120 },
+        "hasil": { "type": "string", "enum": ["efektif", "belum_efektif"] },
+        "catatan": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tindakanId", "temuanId", "kelasId", "dosenId", "verifikatorId", "hasil", "createdAt"]
     },
     "EvaluasiMahasiswa": {
       "title": "EvaluasiMahasiswa",
-      "description": "Evaluasi pembelajaran oleh mahasiswa (satu kali per kelas).",
+      "description": "Evaluasi pembelajaran mahasiswa (1x per mahasiswa per kelas).",
       "type": "object",
       "properties": {
-        "kelasId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "mahasiswaId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kelasId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mahasiswaId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mahasiswaNama": { "type": "string", "maxLength": 120 },
+        "skorMateri": { "type": "integer" },
+        "skorPenyampaian": { "type": "integer" },
+        "skorKetepatanWaktu": { "type": "integer" },
         "skorRata": { "type": "number" },
         "komentar": { "type": "string", "maxLength": 1000 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["kelasId", "mahasiswaId", "skorRata", "createdAt"]
+      "required": ["kelasId", "mahasiswaId", "skorMateri", "skorPenyampaian", "skorKetepatanWaktu", "skorRata", "createdAt"]
     },
     "LogAktivitas": {
       "title": "LogAktivitas",
-      "description": "Audit log mutasi penting sistem.",
+      "description": "Log jejak aktivitas sistem (append-only).",
       "type": "object",
       "properties": {
-        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorNama": { "type": "string", "maxLength": 120 },
         "aksi": { "type": "string", "minLength": 2, "maxLength": 80 },
         "entitas": { "type": "string", "minLength": 2, "maxLength": 60 },
         "entitasId": { "type": "string", "maxLength": 128 },
@@ -146,48 +341,99 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["actorId", "aksi", "entitas", "createdAt"]
+    },
+    "SettingMeta": {
+      "title": "SettingMeta",
+      "description": "Penanda metadata sistem (mis. sentinel seed awal).",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "updatedAt"]
     }
   },
   "firestore": {
     "/admins/{userId}": {
-      "schema": { "$ref": "#/entities/UserPublic" },
-      "description": "Trusted admin marker collection checked by security rules."
+      "schema": "UserPublic",
+      "description": "Penanda administrator tepercaya (hanya dibaca pemilik/admin, tulis diblokir dari client)."
     },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserPublic" },
-      "description": "Public display profiles (role, display name, prodi)."
+      "description": "Profil publik pengguna SIPMI."
     },
     "/users/{userId}/private/{docId}": {
       "schema": { "$ref": "#/entities/UserPrivate" },
-      "description": "Isolated PII document (email, NIDN/NIM, phone)."
+      "description": "Data PII terisolasi milik pengguna."
+    },
+    "/prodi/{prodiId}": {
+      "schema": { "$ref": "#/entities/Prodi" },
+      "description": "Program studi."
+    },
+    "/periode_akademik/{periodeId}": {
+      "schema": { "$ref": "#/entities/PeriodeAkademik" },
+      "description": "Periode akademik."
+    },
+    "/mata_kuliah/{mkId}": {
+      "schema": { "$ref": "#/entities/MataKuliah" },
+      "description": "Mata kuliah."
     },
     "/kelas/{kelasId}": {
       "schema": { "$ref": "#/entities/Kelas" },
-      "description": "Classes taught by lecturers and audited each cycle."
+      "description": "Kelas perkuliahan."
+    },
+    "/pendaftaran_kelas/{daftarId}": {
+      "schema": { "$ref": "#/entities/PendaftaranKelas" },
+      "description": "Pendaftaran mahasiswa ke kelas."
+    },
+    "/standar_mutu/{standarId}": {
+      "schema": { "$ref": "#/entities/StandarMutu" },
+      "description": "Standar mutu internal."
+    },
+    "/instrumen/{instrumenId}": {
+      "schema": { "$ref": "#/entities/Instrumen" },
+      "description": "Instrumen checklist audit."
+    },
+    "/periode_audit/{periodeAuditId}": {
+      "schema": { "$ref": "#/entities/PeriodeAudit" },
+      "description": "Periode audit mutu internal."
     },
     "/audit/{auditId}": {
       "schema": { "$ref": "#/entities/Audit" },
-      "description": "Audit records linked to classes, lecturers, and auditors."
+      "description": "Dokumen pelaksanaan audit per kelas."
+    },
+    "/audit_item/{itemId}": {
+      "schema": { "$ref": "#/entities/AuditItem" },
+      "description": "Item checklist penilaian audit."
     },
     "/bukti/{buktiId}": {
       "schema": { "$ref": "#/entities/Bukti" },
-      "description": "Learning and corrective evidence metadata."
+      "description": "Metadata bukti pembelajaran dan bukti perbaikan."
     },
     "/temuan/{temuanId}": {
       "schema": { "$ref": "#/entities/Temuan" },
-      "description": "Auditor findings on audited classes."
+      "description": "Temuan audit."
     },
     "/tindakan_korektif/{tindakanId}": {
       "schema": { "$ref": "#/entities/TindakanKorektif" },
-      "description": "Corrective action plans and execution statuses."
+      "description": "Tindakan korektif dari dosen."
+    },
+    "/verifikasi/{verifikasiId}": {
+      "schema": { "$ref": "#/entities/Verifikasi" },
+      "description": "Verifikasi efektivitas tindakan korektif."
     },
     "/evaluasi_mahasiswa/{evalId}": {
       "schema": { "$ref": "#/entities/EvaluasiMahasiswa" },
-      "description": "Student learning evaluations (one per student per class)."
+      "description": "Evaluasi pembelajaran mahasiswa."
     },
     "/log_aktivitas/{logId}": {
       "schema": { "$ref": "#/entities/LogAktivitas" },
-      "description": "Immutable activity audit trail."
+      "description": "Log aktivitas sistem (append-only)."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SettingMeta" },
+      "description": "Sentinel dan metadata konfigurasi sistem."
     }
   }
 }

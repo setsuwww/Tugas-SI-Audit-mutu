@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
 
-import { authClient } from "@/lib/auth-client";
 import { useFirebase } from "@/components/firebase/firebase-provider";
+import { DASHBOARD_BY_ROLE } from "@/lib/sipmi-types";
 
 import {
   Card,
@@ -23,32 +25,45 @@ import { Button } from "@/components/ui/button";
 
 const loginSchema = z.object({
   email: z.string().email("Masukkan email yang valid."),
-  password: z.string().min(1, "Password wajib diisi."),
+  password: z.string().min(6, "Password minimal 6 karakter."),
 });
 
 type LoginValues = z.infer<typeof loginSchema>;
 
-const dashboardRoutes: Record<string, string> = {
-  admin: "/dashboard/admin",
-  auditor: "/dashboard/auditor",
-  dosen: "/dashboard/dosen",
-  mahasiswa: "/dashboard/mahasiswa",
-  pimpinan: "/dashboard/pimpinan",
-};
-
-const seededAccounts = [
-  { label: "Admin", email: "admin@sipmi.com", role: "Administrator" },
-  { label: "Auditor", email: "auditor@sipmi.com", role: "Auditor" },
-  { label: "Dosen 1", email: "dosen1@sipmi.com", role: "Dr. Hendra" },
-  { label: "Dosen 2", email: "dosen2@sipmi.com", role: "Dr. Dewi" },
-  { label: "Mahasiswa 1", email: "mahasiswa1@sipmi.com", role: "Nadia" },
-  { label: "Mahasiswa 2", email: "mahasiswa2@sipmi.com", role: "Rizky" },
-  { label: "Pimpinan", email: "pimpinan@sipmi.com", role: "Prof. Ahmad" },
-];
+function mapFirebaseAuthError(error: unknown): string {
+  const code =
+    typeof error === "object" && error !== null && "code" in error
+      ? String((error as { code?: string }).code)
+      : "";
+  if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+    return "Email atau password tidak valid.";
+  }
+  if (code === "auth/email-already-in-use") {
+    return "Email sudah terdaftar. Silakan masuk.";
+  }
+  if (code === "auth/operation-not-allowed") {
+    return "Login Email/Password belum diaktifkan di Firebase Console. Aktifkan di Authentication → Sign-in method, atau gunakan Login Google.";
+  }
+  if (code === "auth/too-many-requests") {
+    return "Terlalu banyak percobaan login. Silakan coba beberapa saat lagi.";
+  }
+  if (code === "auth/popup-closed-by-user") {
+    return "Login Google dibatalkan.";
+  }
+  return error instanceof Error ? error.message : "Terjadi kesalahan autentikasi.";
+}
 
 export default function LoginPage() {
-  const { user: firebaseUser, signInWithGoogle, signOutGoogle } = useFirebase();
+  const router = useRouter();
+  const {
+    signInWithGoogle,
+    signInWithEmail,
+    registerWithEmail,
+    refreshProfile,
+  } = useFirebase();
 
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [name, setName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -58,7 +73,6 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -74,24 +88,39 @@ export default function LoginPage() {
     setInfoMessage("");
 
     try {
-      const { data, error } = await authClient.signIn.email({
-        email: values.email,
-        password: values.password,
-      });
-
-      if (error || !data?.user) {
-        setLoginError(error?.message || "Email atau password tidak valid.");
-        setIsLoading(false);
+      if (mode === "register") {
+        if (name.trim().length < 2) {
+          setLoginError("Nama lengkap minimal 2 karakter.");
+          return;
+        }
+        await registerWithEmail(name.trim(), values.email, values.password);
+        toast.success("Akun dibuat. Silakan cek email untuk verifikasi.");
+        setInfoMessage(
+          "Pendaftaran berhasil. Tautan verifikasi sudah dikirim ke email Anda.",
+        );
+        router.replace("/dashboard/mahasiswa");
         return;
       }
 
-      const role = data.user.role ?? "";
-      const target = dashboardRoutes[role] ?? "/login";
+      const loggedUser = await signInWithEmail(values.email, values.password);
+      if (!loggedUser.emailVerified) {
+        router.replace("/dashboard/mahasiswa");
+        return;
+      }
 
-      // Navigasi penuh agar browser selalu mengirim cookie sesi terbaru
-      window.location.assign(target);
-    } catch {
-      setLoginError("Terjadi kesalahan. Silakan coba kembali.");
+      const prof = await refreshProfile();
+      if (!prof) {
+        setLoginError("Profil pengguna gagal dimuat dari Firestore.");
+        return;
+      }
+      if (!prof.aktif) {
+        router.replace(DASHBOARD_BY_ROLE[prof.role] ?? "/dashboard/mahasiswa");
+        return;
+      }
+      router.replace(DASHBOARD_BY_ROLE[prof.role] ?? "/dashboard/mahasiswa");
+    } catch (error) {
+      setLoginError(mapFirebaseAuthError(error));
+    } finally {
       setIsLoading(false);
     }
   }
@@ -101,14 +130,15 @@ export default function LoginPage() {
     setLoginError("");
     setInfoMessage("");
     try {
-      const loggedUser = await signInWithGoogle();
-      if (loggedUser) {
-        setInfoMessage(
-          `Akun Google terhubung (${loggedUser.email}). Profil tersinkron ke Firestore.`,
-        );
+      await signInWithGoogle();
+      const prof = await refreshProfile();
+      if (!prof) {
+        setLoginError("Profil pengguna gagal dimuat dari Firestore.");
+        return;
       }
-    } catch {
-      setLoginError("Gagal masuk dengan Google. Pastikan popup tidak diblokir.");
+      router.replace(DASHBOARD_BY_ROLE[prof.role] ?? "/dashboard/mahasiswa");
+    } catch (error) {
+      setLoginError(mapFirebaseAuthError(error));
     } finally {
       setIsGoogleLoading(false);
     }
@@ -117,7 +147,6 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
       <div className="w-full max-w-md space-y-6">
-        {/* Brand */}
         <div className="flex flex-col items-center text-center">
           <div className="mb-4 flex size-12 items-center justify-center rounded-sm bg-slate-900 text-white">
             <ShieldCheck className="size-6" />
@@ -132,75 +161,93 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {/* Login Card */}
         <Card className="border-slate-200 shadow-sm">
           <CardHeader className="space-y-1 pb-5">
             <CardTitle className="text-xl font-semibold tracking-tight">
-              Selamat datang
+              {mode === "login" ? "Selamat datang" : "Daftar akun baru"}
             </CardTitle>
 
             <CardDescription>
-              Masuk menggunakan akun institusi Anda untuk melanjutkan.
+              {mode === "login"
+                ? "Masuk menggunakan Firebase Authentication untuk melanjutkan."
+                : "Akun baru terdaftar sebagai Mahasiswa dan memerlukan verifikasi email."}
             </CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-5">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              isDisabled={isGoogleLoading || isLoading}
+              onPress={() => void handleGoogleLogin()}
+            >
+              {isGoogleLoading ? "Menghubungkan Google..." : "Masuk dengan Google"}
+            </Button>
+
+            <div className="relative flex items-center py-1">
+              <div className="flex-1 border-t border-slate-200" />
+              <span className="px-3 text-xs text-slate-400">atau email</span>
+              <div className="flex-1 border-t border-slate-200" />
+            </div>
+
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-              {/* Email */}
+              {mode === "register" && (
+                <div className="space-y-2">
+                  <Label htmlFor="name">Nama Lengkap</Label>
+                  <Input
+                    id="name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Nama lengkap sesuai identitas"
+                    disabled={isLoading}
+                  />
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
-
                 <Input
                   id="email"
                   type="email"
-                  placeholder="nama@sipmi.com"
+                  placeholder="nama@universitas.ac.id"
                   autoComplete="email"
                   disabled={isLoading}
                   aria-invalid={!!errors.email}
                   {...register("email")}
                 />
-
                 {errors.email && (
-                  <p className="text-sm text-destructive">
-                    {errors.email.message}
-                  </p>
+                  <p className="text-sm text-destructive">{errors.email.message}</p>
                 )}
               </div>
 
-              {/* Password */}
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-
                 <div className="relative">
                   <Input
                     id="password"
                     type={showPassword ? "text" : "password"}
-                    placeholder="Masukkan password"
-                    autoComplete="current-password"
+                    placeholder="Minimal 6 karakter"
+                    autoComplete={
+                      mode === "login" ? "current-password" : "new-password"
+                    }
                     disabled={isLoading}
                     aria-invalid={!!errors.password}
                     className="pr-10"
                     {...register("password")}
                   />
-
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-700"
                     aria-label={
-                      showPassword
-                        ? "Sembunyikan password"
-                        : "Tampilkan password"
+                      showPassword ? "Sembunyikan password" : "Tampilkan password"
                     }
                   >
-                    {showPassword ? (
-                      <EyeOff className="size-4" />
-                    ) : (
-                      <Eye className="size-4" />
-                    )}
+                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
                 </div>
-
                 {errors.password && (
                   <p className="text-sm text-destructive">
                     {errors.password.message}
@@ -208,7 +255,6 @@ export default function LoginPage() {
                 )}
               </div>
 
-              {/* Error & Info */}
               {loginError && (
                 <div
                   role="alert"
@@ -224,81 +270,55 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {/* Submit */}
-              <Button type="submit" className="w-full" isDisabled={isLoading}>
-                {isLoading ? "Memproses..." : "Masuk"}
+              <Button type="submit" className="w-full" isDisabled={isLoading || isGoogleLoading}>
+                {isLoading
+                  ? "Memproses..."
+                  : mode === "login"
+                    ? "Masuk"
+                    : "Daftar Akun"}
               </Button>
             </form>
 
-            {/* Google Auth (Firestore Sync) */}
-            <div className="space-y-2.5 border-t border-slate-100 pt-4">
-              {firebaseUser ? (
-                <div className="flex items-center justify-between gap-2 rounded-sm border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-                  <span className="truncate">
-                    Google: <span className="font-medium">{firebaseUser.email}</span>
-                  </span>
+            <div className="border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+              {mode === "login" ? (
+                <>
+                  Belum memiliki akun?{" "}
                   <button
-                    type="button"
-                    onClick={() => void signOutGoogle()}
-                    className="shrink-0 font-medium text-red-600 hover:text-red-700"
-                  >
-                    Putuskan
-                  </button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  isDisabled={isGoogleLoading}
-                  onPress={() => void handleGoogleLogin()}
-                >
-                  {isGoogleLoading
-                    ? "Menghubungkan Google..."
-                    : "Hubungkan Akun Google (Firestore)"}
-                </Button>
-              )}
-            </div>
-
-            {/* 7 Quick Fill Seeded Accounts */}
-            <div className="border-t border-slate-100 pt-4">
-              <p className="mb-2.5 text-xs font-medium text-slate-500">
-                7 Akun Uji Coba (password:{" "}
-                <span className="font-mono text-slate-700">sipmi123456</span>)
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {seededAccounts.map((acc) => (
-                  <button
-                    key={acc.email}
                     type="button"
                     onClick={() => {
-                      setValue("email", acc.email, { shouldValidate: true });
-                      setValue("password", "sipmi123456", {
-                        shouldValidate: true,
-                      });
+                      setMode("register");
                       setLoginError("");
                       setInfoMessage("");
                     }}
-                    className="flex flex-col items-start rounded-sm border border-slate-200 bg-slate-50 px-2.5 py-2 text-left transition-colors hover:border-slate-300 hover:bg-slate-100"
+                    className="font-medium text-slate-900 underline underline-offset-2"
                   >
-                    <span className="text-xs font-semibold text-slate-800">
-                      {acc.label}
-                    </span>
-                    <span className="truncate text-[11px] text-slate-500">
-                      {acc.email}
-                    </span>
+                    Daftar sebagai Mahasiswa
                   </button>
-                ))}
-              </div>
+                </>
+              ) : (
+                <>
+                  Sudah punya akun?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("login");
+                      setLoginError("");
+                      setInfoMessage("");
+                    }}
+                    className="font-medium text-slate-900 underline underline-offset-2"
+                  >
+                    Masuk di sini
+                  </button>
+                </>
+              )}
             </div>
           </CardContent>
         </Card>
 
-        {/* Footer */}
         <p className="text-center text-xs text-slate-400">
           © 2026 SIPMI Perkuliahan.
           <br />
-          Sistem Informasi Penjaminan Mutu Internal.
+          Firebase Authentication & Cloud Firestore.
         </p>
       </div>
     </main>

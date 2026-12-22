@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 
-import { authClient } from "@/lib/auth-client";
+import { useFirebase } from "@/components/firebase/firebase-provider";
 import { Button } from "@/components/ui/button";
 import { SidebarDosenMobile } from "./sidebar-dosen";
 
@@ -15,11 +15,11 @@ type HeaderDosenProps = {
 
 export function HeaderDosen({ name, email, nidn }: HeaderDosenProps) {
   const router = useRouter();
+  const { logout } = useFirebase();
 
   async function handleLogout() {
-    await authClient.signOut();
-    router.push("/login");
-    router.refresh();
+    await logout();
+    router.replace("/login");
   }
 
   return (
@@ -51,7 +51,7 @@ export function HeaderDosen({ name, email, nidn }: HeaderDosenProps) {
           type="button"
           variant="outline"
           size="sm"
-          onPress={handleLogout}
+          onPress={() => void handleLogout()}
           className="gap-2"
         >
           <LogOut size={15} />

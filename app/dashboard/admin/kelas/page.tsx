@@ -1,81 +1,412 @@
-import { and, asc, eq } from "drizzle-orm";
+"use client";
 
-import { db } from "@/db";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Edit2, Plus, Trash2, Users } from "lucide-react";
+import { useFirebase } from "@/components/firebase/firebase-provider";
 import {
-  kelas,
-  mataKuliah,
-  periodeAkademik,
-  user,
-} from "@/db/schema";
+  addPendaftaran,
+  deleteKelas,
+  deletePendaftaran,
+  listKelas,
+  listMataKuliah,
+  listPendaftaran,
+  listPeriodeAkademik,
+  listUsers,
+  saveKelas,
+} from "@/lib/firestore-service";
+import type {
+  KelasDoc,
+  MataKuliahDoc,
+  PendaftaranKelasDoc,
+  PeriodeAkademikDoc,
+  UserRecord,
+} from "@/lib/sipmi-types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog } from "@/components/ui/dialog";
 
-import { KelasManagement } from "@/components/admin/kelas/kelas-management";
+export default function AdminKelasPage() {
+  const { authReady, user } = useFirebase();
+  const [kelasList, setKelasList] = useState<KelasDoc[]>([]);
+  const [mkList, setMkList] = useState<MataKuliahDoc[]>([]);
+  const [periodeList, setPeriodeList] = useState<PeriodeAkademikDoc[]>([]);
+  const [users, setUsers] = useState<UserRecord[]>([]);
+  const [pendaftaranList, setPendaftaranList] = useState<PendaftaranKelasDoc[]>([]);
+  const [loading, setLoading] = useState(true);
 
-export const instant = false;
+  const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | undefined>();
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    mataKuliahId: "",
+    periodeAkademikId: "",
+    dosenId: "",
+    namaKelas: "A",
+    jadwal: "",
+    kuota: "40",
+  });
 
-export default async function KelasPage() {
-  const [items, mataKuliahOptions, periodeOptions, dosenOptions] =
-    await Promise.all([
-      db
-        .select({
-          id: kelas.id,
-          mataKuliahId: kelas.mataKuliahId,
-          periodeAkademikId: kelas.periodeAkademikId,
-          dosenId: kelas.dosenId,
-          namaKelas: kelas.namaKelas,
-          kuota: kelas.kuota,
-          jadwal: kelas.jadwal,
-          jumlahPertemuanRencana: kelas.jumlahPertemuanRencana,
-          kodeMK: mataKuliah.kode,
-          namaMK: mataKuliah.nama,
-          sks: mataKuliah.sks,
-          prodiId: mataKuliah.prodiId,
-          namaDosen: user.name,
-          tahun: periodeAkademik.tahun,
-          semester: periodeAkademik.semester,
-        })
-        .from(kelas)
-        .innerJoin(mataKuliah, eq(kelas.mataKuliahId, mataKuliah.id))
-        .innerJoin(periodeAkademik, eq(kelas.periodeAkademikId, periodeAkademik.id))
-        .innerJoin(user, eq(kelas.dosenId, user.id))
-        .orderBy(asc(periodeAkademik.tahun), asc(mataKuliah.kode)),
-      db
-        .select({
-          id: mataKuliah.id,
-          kode: mataKuliah.kode,
-          nama: mataKuliah.nama,
-          sks: mataKuliah.sks,
-          prodiId: mataKuliah.prodiId,
-        })
-        .from(mataKuliah)
-        .where(eq(mataKuliah.aktif, true))
-        .orderBy(asc(mataKuliah.kode)),
-      db
-        .select({
-          id: periodeAkademik.id,
-          tahun: periodeAkademik.tahun,
-          semester: periodeAkademik.semester,
-          aktif: periodeAkademik.aktif,
-        })
-        .from(periodeAkademik)
-        .orderBy(asc(periodeAkademik.tahun)),
-      db
-        .select({
-          id: user.id,
-          name: user.name,
-          nidnNim: user.nidnNim,
-          prodiId: user.prodiId,
-        })
-        .from(user)
-        .where(and(eq(user.role, "dosen"), eq(user.aktif, true)))
-        .orderBy(asc(user.name)),
-    ]);
+  const [enrollKelas, setEnrollKelas] = useState<KelasDoc | null>(null);
+  const [selectedMhsId, setSelectedMhsId] = useState("");
+
+  const loadData = useCallback(async () => {
+    if (!authReady || !user) return;
+    setLoading(true);
+    try {
+      const [k, mk, per, u, pend] = await Promise.all([
+        listKelas(),
+        listMataKuliah(),
+        listPeriodeAkademik(),
+        listUsers(false),
+        listPendaftaran(),
+      ]);
+      setKelasList(k);
+      setMkList(mk);
+      setPeriodeList(per);
+      setUsers(u);
+      setPendaftaranList(pend);
+    } finally {
+      setLoading(false);
+    }
+  }, [authReady, user]);
+
+  useEffect(() => {
+    const t = setTimeout(() => { void loadData(); }, 0);
+    return () => clearTimeout(t);
+  }, [loadData]);
+
+  const dosenOptions = users.filter((u) => u.role === "dosen" || u.role === "admin");
+  const mhsOptions = users.filter((u) => u.role === "mahasiswa");
+
+  function openCreate() {
+    setEditingId(undefined);
+    setForm({
+      mataKuliahId: mkList[0]?.id || "",
+      periodeAkademikId: periodeList[0]?.id || "",
+      dosenId: dosenOptions[0]?.uid || "",
+      namaKelas: "A",
+      jadwal: "",
+      kuota: "40",
+    });
+    setOpen(true);
+  }
+
+  function openEdit(item: KelasDoc) {
+    setEditingId(item.id);
+    setForm({
+      mataKuliahId: item.mataKuliahId,
+      periodeAkademikId: item.periodeAkademikId,
+      dosenId: item.dosenId,
+      namaKelas: item.namaKelas,
+      jadwal: item.jadwal || "",
+      kuota: item.kuota ? String(item.kuota) : "40",
+    });
+    setOpen(true);
+  }
+
+  async function handleSave() {
+    const mk = mkList.find((m) => m.id === form.mataKuliahId);
+    const per = periodeList.find((p) => p.id === form.periodeAkademikId);
+    const dosen = dosenOptions.find((d) => d.uid === form.dosenId);
+    if (!mk || !per || !dosen || !form.namaKelas.trim()) {
+      toast.error("Mata kuliah, periode, dosen, dan nama kelas wajib dipilih.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await saveKelas({
+        id: editingId,
+        mataKuliahId: mk.id,
+        kodeMK: mk.kode,
+        namaMK: mk.nama,
+        sks: mk.sks,
+        periodeAkademikId: per.id,
+        tahunAkademik: per.tahun,
+        semester: per.semester,
+        prodiId: mk.prodiId,
+        prodiNama: mk.prodiNama,
+        namaKelas: form.namaKelas.trim(),
+        jadwal: form.jadwal,
+        kuota: Number(form.kuota) || 40,
+        jumlahPertemuanRencana: 16,
+        dosenId: dosen.uid,
+        dosenNama: dosen.name,
+      });
+      toast.success("Kelas berhasil disimpan.");
+      setOpen(false);
+      await loadData();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal menyimpan kelas.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const activeEnrollments = enrollKelas
+    ? pendaftaranList.filter((p) => p.kelasId === enrollKelas.id)
+    : [];
 
   return (
-    <KelasManagement
-      items={items}
-      mataKuliahOptions={mataKuliahOptions}
-      periodeOptions={periodeOptions}
-      dosenOptions={dosenOptions}
-    />
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-medium text-slate-500">Admin / Kelas</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+            Kelas Perkuliahan
+          </h1>
+        </div>
+        <Button
+          onPress={openCreate}
+          className="gap-1.5"
+          isDisabled={mkList.length === 0 || periodeList.length === 0 || dosenOptions.length === 0}
+        >
+          <Plus size={16} />
+          <span>Tambah Kelas</span>
+        </Button>
+      </div>
+
+      <div className="overflow-x-auto rounded-sm border border-slate-200 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+            <tr>
+              <th className="px-4 py-3">Mata Kuliah</th>
+              <th className="px-4 py-3">Kelas</th>
+              <th className="px-4 py-3">Dosen Pengampu</th>
+              <th className="px-4 py-3">Periode</th>
+              <th className="px-4 py-3">Mahasiswa</th>
+              <th className="px-4 py-3 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {loading ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                  Memuat data kelas...
+                </td>
+              </tr>
+            ) : kelasList.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                  Belum ada kelas perkuliahan.
+                </td>
+              </tr>
+            ) : (
+              kelasList.map((k) => {
+                const countMhs = pendaftaranList.filter((p) => p.kelasId === k.id).length;
+                return (
+                  <tr key={k.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-slate-900">{k.namaMK}</p>
+                      <p className="text-xs text-slate-500">
+                        {k.kodeMK} • {k.sks} SKS • {k.prodiNama || "—"}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 font-medium text-slate-700">
+                      {k.namaKelas}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">{k.dosenNama}</td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {k.tahunAkademik || "—"} ({k.semester || "—"})
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">{countMhs} terdaftar</td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onPress={() => {
+                            setEnrollKelas(k);
+                            setSelectedMhsId(mhsOptions[0]?.uid || "");
+                          }}
+                          className="gap-1"
+                        >
+                          <Users size={14} />
+                          <span>Peserta</span>
+                        </Button>
+                        <Button variant="outline" size="sm" onPress={() => openEdit(k)}>
+                          <Edit2 size={14} />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onPress={async () => {
+                            await deleteKelas(k.id);
+                            toast.success("Kelas dihapus.");
+                            await loadData();
+                          }}
+                        >
+                          <Trash2 size={14} className="text-red-600" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Form Dialog */}
+      <Dialog isOpen={open} onOpenChange={setOpen}>
+        <div className="space-y-4">
+          <h2 className="text-lg font-semibold text-slate-900">
+            {editingId ? "Edit Kelas" : "Tambah Kelas"}
+          </h2>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Mata Kuliah</Label>
+              <select
+                value={form.mataKuliahId}
+                onChange={(e) => setForm({ ...form, mataKuliahId: e.target.value })}
+                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                {mkList.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.kode} — {m.nama}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Periode Akademik</Label>
+              <select
+                value={form.periodeAkademikId}
+                onChange={(e) =>
+                  setForm({ ...form, periodeAkademikId: e.target.value })
+                }
+                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                {periodeList.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.tahun} — {p.semester}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Dosen Pengampu</Label>
+              <select
+                value={form.dosenId}
+                onChange={(e) => setForm({ ...form, dosenId: e.target.value })}
+                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                {dosenOptions.map((d) => (
+                  <option key={d.uid} value={d.uid}>
+                    {d.name} ({d.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Nama Kelas</Label>
+                <Input
+                  value={form.namaKelas}
+                  onChange={(e) => setForm({ ...form, namaKelas: e.target.value })}
+                  placeholder="A"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Kuota</Label>
+                <Input
+                  type="number"
+                  value={form.kuota}
+                  onChange={(e) => setForm({ ...form, kuota: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Jadwal</Label>
+              <Input
+                value={form.jadwal}
+                onChange={(e) => setForm({ ...form, jadwal: e.target.value })}
+                placeholder="Senin, 08.00 - 10.30 WIB"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onPress={() => setOpen(false)}>
+              Batal
+            </Button>
+            <Button isDisabled={saving} onPress={() => void handleSave()}>
+              {saving ? "Menyimpan..." : "Simpan"}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      {/* Peserta Dialog */}
+      <Dialog
+        isOpen={Boolean(enrollKelas)}
+        onOpenChange={(v) => {
+          if (!v) setEnrollKelas(null);
+        }}
+      >
+        <div className="space-y-4">
+          <h2 className="text-lg font-semibold text-slate-900">
+            Peserta Kelas {enrollKelas?.kodeMK} ({enrollKelas?.namaKelas})
+          </h2>
+          <div className="flex gap-2">
+            <select
+              value={selectedMhsId}
+              onChange={(e) => setSelectedMhsId(e.target.value)}
+              className="flex-1 rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+            >
+              {mhsOptions.length === 0 ? (
+                <option value="">Belum ada akun mahasiswa</option>
+              ) : (
+                mhsOptions.map((m) => (
+                  <option key={m.uid} value={m.uid}>
+                    {m.name}
+                  </option>
+                ))
+              )}
+            </select>
+            <Button
+              isDisabled={!selectedMhsId || !enrollKelas}
+              onPress={async () => {
+                if (!enrollKelas || !selectedMhsId) return;
+                const mhs = mhsOptions.find((m) => m.uid === selectedMhsId);
+                await addPendaftaran(enrollKelas.id, selectedMhsId, mhs?.name);
+                toast.success("Mahasiswa ditambahkan ke kelas.");
+                await loadData();
+              }}
+            >
+              Daftarkan
+            </Button>
+          </div>
+          <div className="max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-sm border border-slate-200">
+            {activeEnrollments.length === 0 ? (
+              <p className="p-4 text-center text-sm text-slate-500">
+                Belum ada mahasiswa terdaftar.
+              </p>
+            ) : (
+              activeEnrollments.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between px-3 py-2 text-sm"
+                >
+                  <span>{p.mahasiswaNama || p.mahasiswaId}</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await deletePendaftaran(p.id);
+                      toast.success("Peserta dihapus.");
+                      await loadData();
+                    }}
+                    className="text-xs text-red-600 hover:underline"
+                  >
+                    Hapus
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </Dialog>
+    </div>
   );
 }

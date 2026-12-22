@@ -4,18 +4,16 @@ import { CloudUpload, CheckCircle2, AlertCircle } from "lucide-react";
 import { useFirebase } from "@/components/firebase/firebase-provider";
 import { Button } from "@/components/ui/button";
 
-export function FirestoreSyncCard() {
+export function FirestoreSyncCard({ onSynced }: { onSynced?: () => void }) {
   const {
-    user,
-    authReady,
-    isAdminEmail,
+    profile,
     isSyncing,
     syncMessage,
     syncError,
-    signInWithGoogle,
-    signOutGoogle,
     syncSeedDataToFirestore,
   } = useFirebase();
+
+  const isAdmin = profile?.role === "admin";
 
   return (
     <section className="rounded-sm border border-slate-200 bg-white p-5 sm:p-6">
@@ -26,42 +24,25 @@ export function FirestoreSyncCard() {
           </div>
           <div>
             <h2 className="text-sm font-semibold text-slate-900">
-              Sinkronisasi Database Firestore
+              Inisialisasi Data Master Firestore
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              {user
-                ? `Terhubung sebagai ${user.email}${isAdminEmail ? " (Administrator terverifikasi)." : "."}`
-                : "Hubungkan akun Google administrator untuk menyinkronkan data awal kelas, audit, dan temuan ke Cloud Firestore."}
+              Isi data master awal (program studi, periode akademik, mata kuliah,
+              standar mutu, instrumen, dan periode audit) ke Cloud Firestore.
+              Hanya berjalan satu kali.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {!authReady ? null : !user ? (
-            <Button
-              variant="outline"
-              onPress={() => void signInWithGoogle()}
-            >
-              Hubungkan Google
-            </Button>
-          ) : (
-            <>
-              <Button
-                isDisabled={isSyncing || !isAdminEmail}
-                onPress={() => void syncSeedDataToFirestore()}
-              >
-                {isSyncing ? "Menyinkronkan..." : "Sinkronkan Data Awal"}
-              </Button>
-              <Button
-                variant="outline"
-                isDisabled={isSyncing}
-                onPress={() => void signOutGoogle()}
-              >
-                Putuskan
-              </Button>
-            </>
-          )}
-        </div>
+        <Button
+          isDisabled={isSyncing || !isAdmin}
+          onPress={async () => {
+            await syncSeedDataToFirestore();
+            onSynced?.();
+          }}
+        >
+          {isSyncing ? "Menyinkronkan..." : "Buat Data Master Awal"}
+        </Button>
       </div>
 
       {syncMessage && (

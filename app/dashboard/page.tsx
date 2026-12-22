@@ -1,25 +1,35 @@
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+"use client";
 
-export const instant = false;
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
+import { useFirebase } from "@/components/firebase/firebase-provider";
+import { DASHBOARD_BY_ROLE } from "@/lib/sipmi-types";
 
-const dashboardRoutes: Record<string, string> = {
-  admin: "/dashboard/admin",
-  auditor: "/dashboard/auditor",
-  dosen: "/dashboard/dosen",
-  mahasiswa: "/dashboard/mahasiswa",
-  pimpinan: "/dashboard/pimpinan",
-};
+export default function DashboardRedirectPage() {
+  const router = useRouter();
+  const { user, profile, authReady, profileLoading } = useFirebase();
 
-export default async function DashboardRedirectPage() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user) {
+      router.replace("/login");
+      return;
+    }
+    if (!user.emailVerified) {
+      router.replace("/dashboard/mahasiswa");
+      return;
+    }
+    if (profileLoading || !profile) return;
+    router.replace(DASHBOARD_BY_ROLE[profile.role] ?? "/dashboard/mahasiswa");
+  }, [authReady, user, profile, profileLoading, router]);
 
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  redirect(dashboardRoutes[session.user.role] ?? "/login");
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex items-center gap-3 text-sm text-slate-600">
+        <Loader2 className="size-5 animate-spin text-slate-700" />
+        <span>Mengalihkan ke dashboard Anda...</span>
+      </div>
+    </div>
+  );
 }

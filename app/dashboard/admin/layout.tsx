@@ -1,33 +1,29 @@
+"use client";
 
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-
-import { auth } from "@/lib/auth";
+import { AuthGuard } from "@/components/firebase/auth-guard";
+import { useFirebase } from "@/components/firebase/firebase-provider";
 import { LayoutDashboardAdmin } from "@/components/admin/layout-dashboard-admin";
 
-export const instant = false;
-
-export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (!session) {
-    redirect("/login");
-  }
-
-  if (session.user.role !== "admin") {
-    redirect("/dashboard");
-  }
-
+function AdminLayoutInner({ children }: { children: React.ReactNode }) {
+  const { user, profile } = useFirebase();
   return (
     <LayoutDashboardAdmin
       user={{
-        name: session.user.name,
-        email: session.user.email,
+        name: profile?.name || user?.displayName || "Administrator",
+        email: user?.email || "",
       }}
     >
       {children}
     </LayoutDashboardAdmin>
+  );
+}
+
+export default function AdminLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <AuthGuard allowedRoles={["admin"]}>
+      <AdminLayoutInner>{children}</AdminLayoutInner>
+    </AuthGuard>
   );
 }

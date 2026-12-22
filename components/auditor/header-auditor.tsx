@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { LogOut, Menu } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
+import { LogOut } from "lucide-react";
+import { useFirebase } from "@/components/firebase/firebase-provider";
 import { Button } from "@/components/ui/button";
 import { SidebarAuditorMobile } from "./sidebar-auditor";
 
@@ -13,11 +13,11 @@ type HeaderAuditorProps = {
 
 export function HeaderAuditor({ name, email }: HeaderAuditorProps) {
   const router = useRouter();
+  const { logout } = useFirebase();
 
   async function handleLogout() {
-    await authClient.signOut();
-    router.push("/login");
-    router.refresh();
+    await logout();
+    router.replace("/login");
   }
 
   return (
@@ -26,9 +26,7 @@ export function HeaderAuditor({ name, email }: HeaderAuditorProps) {
         <SidebarAuditorMobile />
 
         <div>
-          <p className="text-sm font-semibold text-slate-900">
-            Auditor
-          </p>
+          <p className="text-sm font-semibold text-slate-900">Auditor</p>
           <p className="hidden text-xs text-slate-500 sm:block">
             Sistem Informasi Audit Mutu Pembelajaran
           </p>
@@ -49,7 +47,7 @@ export function HeaderAuditor({ name, email }: HeaderAuditorProps) {
           type="button"
           variant="outline"
           size="sm"
-          onPress={handleLogout}
+          onPress={() => void handleLogout()}
           className="gap-2"
         >
           <LogOut size={15} />

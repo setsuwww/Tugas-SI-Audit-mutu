@@ -10,388 +10,320 @@ import {
   type ReactNode,
 } from "react";
 import {
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
   type User,
 } from "firebase/auth";
-import {
-  doc,
-  getDoc,
-  serverTimestamp,
-  setDoc,
-  writeBatch,
-} from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc, Timestamp } from "firebase/firestore";
 import { auth, db, googleProvider } from "@/lib/firebase";
 import { handleFirestoreError, OperationType } from "@/lib/firestore-errors";
+import { seedInitialAcademicData } from "@/lib/firestore-service";
+import type { UserPrivateInfo, UserProfile } from "@/lib/sipmi-types";
 
 export type FirebaseContextValue = {
   user: User | null;
+  profile: UserProfile | null;
+  privateInfo: UserPrivateInfo | null;
   authReady: boolean;
-  isAdminEmail: boolean;
+  profileLoading: boolean;
   isSyncing: boolean;
   syncMessage: string | null;
   syncError: string | null;
-  signInWithGoogle: () => Promise<User | null>;
-  signOutGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<User>;
+  signInWithEmail: (email: string, password: string) => Promise<User>;
+  registerWithEmail: (name: string, email: string, password: string) => Promise<User>;
+  resendVerificationEmail: () => Promise<void>;
+  reloadAuthUser: () => Promise<User | null>;
+  logout: () => Promise<void>;
+  refreshProfile: () => Promise<UserProfile | null>;
   syncSeedDataToFirestore: () => Promise<void>;
 };
 
-const ADMIN_EMAIL = "reactloversjsx@gmail.com";
-
 const FirebaseContext = createContext<FirebaseContextValue | null>(null);
+
+function tsToIso(value: unknown): string | null {
+  if (!value) return null;
+  if (value instanceof Timestamp) return value.toDate().toISOString();
+  if (typeof value === "string") return value;
+  return null;
+}
 
 export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [privateInfo, setPrivateInfo] = useState<UserPrivateInfo | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
 
-  const ensureUserProfile = useCallback(async (firebaseUser: User) => {
-    if (!firebaseUser.emailVerified) return;
-
-    const userRef = doc(db, "users", firebaseUser.uid);
-    const privateRef = doc(db, "users", firebaseUser.uid, "private", "info");
-    const displayName = (
-      firebaseUser.displayName ||
-      firebaseUser.email?.split("@")[0] ||
-      "Pengguna SIPMI"
-    ).slice(0, 120);
-
-    try {
-      const snap = await getDoc(userRef);
-      if (!snap.exists()) {
-        await setDoc(userRef, {
-          uid: firebaseUser.uid,
-          name: displayName,
-          role:
-            firebaseUser.email === ADMIN_EMAIL ? "admin" : "mahasiswa",
-          prodiNama: "Kesehatan Masyarakat",
-          aktif: true,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      } else {
-        await setDoc(
-          userRef,
-          {
-            name: displayName,
-            prodiNama: snap.data().prodiNama ?? "Kesehatan Masyarakat",
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true },
-        );
+  const loadOrCreateProfile = useCallback(
+    async (firebaseUser: User): Promise<UserProfile | null> => {
+      if (!firebaseUser.emailVerified) {
+        setProfile(null);
+        setPrivateInfo(null);
+        return null;
       }
-    } catch (error) {
-      handleFirestoreError(
-        error,
-        OperationType.WRITE,
-        `users/${firebaseUser.uid}`,
-        firebaseUser,
-      );
-    }
 
-    try {
-      await setDoc(
-        privateRef,
-        {
+      setProfileLoading(true);
+      const userRef = doc(db, "users", firebaseUser.uid);
+      const privateRef = doc(db, "users", firebaseUser.uid, "private", "info");
+      const displayName = (
+        firebaseUser.displayName ||
+        firebaseUser.email?.split("@")[0] ||
+        "Pengguna SIPMI"
+      ).slice(0, 120);
+
+      try {
+        const snap = await getDoc(userRef);
+        let nextProfile: UserProfile;
+
+        if (!snap.exists()) {
+          // Pengguna baru selalu dibuat sebagai role terendah ("mahasiswa").
+          // Pemberian role administratif hanya melalui mekanisme aman admin/Firestore Rules.
+          await setDoc(userRef, {
+            uid: firebaseUser.uid,
+            name: displayName,
+            role: "mahasiswa",
+            aktif: true,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          const created = await getDoc(userRef);
+          const d = created.data() ?? {};
+          nextProfile = {
+            id: firebaseUser.uid,
+            uid: firebaseUser.uid,
+            name: (d.name as string) || displayName,
+            role: (d.role as UserProfile["role"]) || "mahasiswa",
+            prodiId: d.prodiId as string | undefined,
+            prodiNama: d.prodiNama as string | undefined,
+            angkatan: d.angkatan as number | undefined,
+            aktif: d.aktif !== false,
+            createdAt: tsToIso(d.createdAt),
+            updatedAt: tsToIso(d.updatedAt),
+          };
+        } else {
+          const d = snap.data();
+          nextProfile = {
+            id: firebaseUser.uid,
+            uid: (d.uid as string) || firebaseUser.uid,
+            name: (d.name as string) || displayName,
+            role: (d.role as UserProfile["role"]) || "mahasiswa",
+            prodiId: d.prodiId as string | undefined,
+            prodiNama: d.prodiNama as string | undefined,
+            angkatan: d.angkatan as number | undefined,
+            aktif: d.aktif !== false,
+            createdAt: tsToIso(d.createdAt),
+            updatedAt: tsToIso(d.updatedAt),
+          };
+        }
+
+        // Cek penanda admin tepercaya (/admins/{uid}) hanya untuk membaca status
+        try {
+          const adminMarker = await getDoc(doc(db, "admins", firebaseUser.uid));
+          if (adminMarker.exists() && nextProfile.aktif) {
+            nextProfile = { ...nextProfile, role: "admin" };
+          }
+        } catch {
+          // Bukan admin atau tidak memiliki marker admins/{uid}.
+        }
+
+        // Sinkronisasi PII terisolasi di /users/{uid}/private/info
+        let nextPrivate: UserPrivateInfo = {
           uid: firebaseUser.uid,
           email: firebaseUser.email || "",
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true },
-      );
-    } catch (error) {
-      handleFirestoreError(
-        error,
-        OperationType.WRITE,
-        `users/${firebaseUser.uid}/private/info`,
-        firebaseUser,
-      );
-    }
-  }, []);
+        };
+        try {
+          const privSnap = await getDoc(privateRef);
+          if (!privSnap.exists()) {
+            await setDoc(privateRef, {
+              uid: firebaseUser.uid,
+              email: (firebaseUser.email || "").slice(0, 160),
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            const pd = privSnap.data();
+            nextPrivate = {
+              uid: firebaseUser.uid,
+              email: (pd.email as string) || firebaseUser.email || "",
+              nidnNim: pd.nidnNim as string | undefined,
+              telepon: pd.telepon as string | undefined,
+              updatedAt: tsToIso(pd.updatedAt),
+            };
+          }
+        } catch (err) {
+          handleFirestoreError(
+            err,
+            OperationType.WRITE,
+            `users/${firebaseUser.uid}/private/info`,
+            firebaseUser,
+          );
+        }
+
+        setProfile(nextProfile);
+        setPrivateInfo(nextPrivate);
+        return nextProfile;
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          OperationType.GET,
+          `users/${firebaseUser.uid}`,
+          firebaseUser,
+        );
+      } finally {
+        setProfileLoading(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
-      setAuthReady(true);
       if (nextUser) {
         try {
-          await ensureUserProfile(nextUser);
+          await loadOrCreateProfile(nextUser);
         } catch {
-          // Structured error already logged in handleFirestoreError.
+          // Structured error sudah dicatat di handleFirestoreError.
         }
+      } else {
+        setProfile(null);
+        setPrivateInfo(null);
+        setProfileLoading(false);
       }
+      setAuthReady(true);
     });
     return () => unsubscribe();
-  }, [ensureUserProfile]);
+  }, [loadOrCreateProfile]);
 
   const signInWithGoogle = useCallback(async () => {
     setSyncError(null);
     const cred = await signInWithPopup(auth, googleProvider);
-    await ensureUserProfile(cred.user);
+    await loadOrCreateProfile(cred.user);
     return cred.user;
-  }, [ensureUserProfile]);
+  }, [loadOrCreateProfile]);
 
-  const signOutGoogle = useCallback(async () => {
+  const signInWithEmail = useCallback(
+    async (email: string, password: string) => {
+      setSyncError(null);
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+      if (cred.user.emailVerified) {
+        await loadOrCreateProfile(cred.user);
+      }
+      return cred.user;
+    },
+    [loadOrCreateProfile],
+  );
+
+  const registerWithEmail = useCallback(
+    async (name: string, email: string, password: string) => {
+      setSyncError(null);
+      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      if (name.trim()) {
+        await updateProfile(cred.user, { displayName: name.trim() });
+      }
+      await sendEmailVerification(cred.user);
+      return cred.user;
+    },
+    [],
+  );
+
+  const resendVerificationEmail = useCallback(async () => {
+    if (!auth.currentUser) throw new Error("Anda belum login.");
+    await sendEmailVerification(auth.currentUser);
+  }, []);
+
+  const reloadAuthUser = useCallback(async () => {
+    if (!auth.currentUser) return null;
+    await auth.currentUser.reload();
+    await auth.currentUser.getIdToken(true);
+    const refreshed = auth.currentUser;
+    setUser(refreshed);
+    if (refreshed.emailVerified) {
+      await loadOrCreateProfile(refreshed);
+    }
+    return refreshed;
+  }, [loadOrCreateProfile]);
+
+  const logout = useCallback(async () => {
     setSyncMessage(null);
     setSyncError(null);
+    setProfile(null);
+    setPrivateInfo(null);
     await signOut(auth);
   }, []);
 
+  const refreshProfile = useCallback(async () => {
+    if (!auth.currentUser) return null;
+    return loadOrCreateProfile(auth.currentUser);
+  }, [loadOrCreateProfile]);
+
   const syncSeedDataToFirestore = useCallback(async () => {
     if (!user || !user.emailVerified) {
-      setSyncError("Silakan masuk dengan akun Google terlebih dahulu.");
+      setSyncError("Silakan login dengan akun terverifikasi terlebih dahulu.");
       return;
     }
-    if (user.email !== ADMIN_EMAIL) {
-      setSyncError("Hanya akun administrator terverifikasi yang dapat menyinkronkan data awal ke Firestore.");
+    if (profile?.role !== "admin") {
+      setSyncError("Hanya administrator berwenang yang dapat mengisi data master awal.");
       return;
     }
-
     setIsSyncing(true);
     setSyncError(null);
     setSyncMessage(null);
-
     try {
-      // Batch 1: Kelas (harus ada sebelum audit/bukti/evaluasi karena aturan exists())
-      const kelasBatch = writeBatch(db);
-      const seedKelas = [
-        {
-          id: "kelas-1",
-          kodeMK: "EPID-101",
-          namaMK: "Dasar Epidemiologi",
-          namaKelas: "A",
-          sks: 3,
-          prodiNama: "Kesehatan Masyarakat",
-          tahunAkademik: "2026/2027",
-          semester: "ganjil",
-          jadwal: "Senin, 08.00 - 10.30 WIB",
-          dosenId: "user-dosen-1",
-          dosenNama: "Dr. Hendra Wijaya, M.Kom.",
-        },
-        {
-          id: "kelas-2",
-          kodeMK: "BIOS-204",
-          namaMK: "Biostatistika Terapan",
-          namaKelas: "B",
-          sks: 3,
-          prodiNama: "Kesehatan Masyarakat",
-          tahunAkademik: "2026/2027",
-          semester: "ganjil",
-          jadwal: "Rabu, 13.00 - 15.30 WIB",
-          dosenId: "user-dosen-1",
-          dosenNama: "Dr. Hendra Wijaya, M.Kom.",
-        },
-        {
-          id: "kelas-3",
-          kodeMK: "MDK-302",
-          namaMK: "Manajemen Data Kesehatan",
-          namaKelas: "A",
-          sks: 2,
-          prodiNama: "Kesehatan Masyarakat",
-          tahunAkademik: "2026/2027",
-          semester: "ganjil",
-          jadwal: "Jumat, 09.30 - 11.10 WIB",
-          dosenId: "user-dosen-1",
-          dosenNama: "Dr. Hendra Wijaya, M.Kom.",
-        },
-        {
-          id: "kelas-4",
-          kodeMK: "GKM-210",
-          namaMK: "Gizi Kesehatan Masyarakat",
-          namaKelas: "A",
-          sks: 3,
-          prodiNama: "Gizi",
-          tahunAkademik: "2026/2027",
-          semester: "ganjil",
-          jadwal: "Selasa, 10.00 - 12.30 WIB",
-          dosenId: "user-dosen-2",
-          dosenNama: "Dr. Dewi Lestari, M.Kes.",
-        },
-      ];
-      for (const k of seedKelas) {
-        const ref = doc(db, "kelas", k.id);
-        const snap = await getDoc(ref);
-        if (!snap.exists()) {
-          kelasBatch.set(ref, {
-            kodeMK: k.kodeMK,
-            namaMK: k.namaMK,
-            namaKelas: k.namaKelas,
-            sks: k.sks,
-            prodiNama: k.prodiNama,
-            tahunAkademik: k.tahunAkademik,
-            semester: k.semester,
-            jadwal: k.jadwal,
-            dosenId: k.dosenId,
-            dosenNama: k.dosenNama,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-      }
-      await kelasBatch.commit();
-
-      // Batch 2: Audit
-      const auditBatch = writeBatch(db);
-      const seedAudits = [
-        {
-          id: "audit-1",
-          kelasId: "kelas-1",
-          dosenId: "user-dosen-1",
-          auditorId: "user-auditor-1",
-          periodeAuditNama: "AMI Ganjil 2026/2027",
-          status: "selesai",
-          skor: 75,
-          kesimpulan:
-            "Pelaksanaan pembelajaran berjalan baik dan RPS tersedia lengkap. Perlu rubrik penilaian tugas.",
-        },
-        {
-          id: "audit-2",
-          kelasId: "kelas-2",
-          dosenId: "user-dosen-1",
-          auditorId: "user-auditor-1",
-          periodeAuditNama: "AMI Ganjil 2026/2027",
-          status: "berjalan",
-          skor: 83.3,
-          kesimpulan: "Dokumentasi nilai UTS sedang menunggu verifikasi akhir.",
-        },
-        {
-          id: "audit-3",
-          kelasId: "kelas-3",
-          dosenId: "user-dosen-1",
-          auditorId: "user-auditor-1",
-          periodeAuditNama: "AMI Ganjil 2026/2027",
-          status: "dijadwalkan",
-        },
-        {
-          id: "audit-4",
-          kelasId: "kelas-4",
-          dosenId: "user-dosen-2",
-          auditorId: "user-auditor-1",
-          periodeAuditNama: "AMI Ganjil 2026/2027",
-          status: "berjalan",
-          skor: 88,
-          kesimpulan: "RPS dan bahan ajar lengkap, monitoring absensi berjalan tertib.",
-        },
-      ];
-      for (const a of seedAudits) {
-        const { id, ...payload } = a;
-        const ref = doc(db, "audit", id);
-        const snap = await getDoc(ref);
-        if (!snap.exists()) {
-          auditBatch.set(ref, {
-            ...payload,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-      }
-      await auditBatch.commit();
-
-      // Batch 3: Temuan
-      const temuanBatch = writeBatch(db);
-      const seedTemuan = [
-        {
-          id: "temuan-1",
-          kode: "TMN-2026-0001",
-          auditId: "audit-1",
-          kelasId: "kelas-1",
-          dosenId: "user-dosen-1",
-          auditorId: "user-auditor-1",
-          kategori: "mayor",
-          deskripsi:
-            "Rubrik penilaian tugas kelompok belum tersedia pada arsip bukti pembelajaran.",
-          rekomendasi:
-            "Susun rubrik penilaian analitik lengkap sesuai bobot RPS dan unggah ke sistem.",
-          status: "terbuka",
-          tenggat: "2026-12-30",
-        },
-        {
-          id: "temuan-2",
-          kode: "TMN-2026-0002",
-          auditId: "audit-1",
-          kelasId: "kelas-1",
-          dosenId: "user-dosen-1",
-          auditorId: "user-auditor-1",
-          kategori: "minor",
-          deskripsi:
-            "Berita acara perkuliahan pertemuan 9-12 belum diunggah sebagai bukti kelas.",
-          rekomendasi:
-            "Lengkapi dan unggah berita acara bertanda tangan perwakilan mahasiswa.",
-          status: "dalam_perbaikan",
-          tenggat: "2026-12-28",
-        },
-        {
-          id: "temuan-3",
-          kode: "TMN-2026-0003",
-          auditId: "audit-2",
-          kelasId: "kelas-2",
-          dosenId: "user-dosen-1",
-          auditorId: "user-auditor-1",
-          kategori: "observasi",
-          deskripsi: "Pembahasan hasil UTS terlambat 5 hari dari jadwal akademik.",
-          rekomendasi: "Buat jadwal pengembalian nilai maksimal 7 hari kerja.",
-          status: "menunggu_verifikasi",
-          tenggat: "2026-12-26",
-        },
-      ];
-      for (const t of seedTemuan) {
-        const ref = doc(db, "temuan", t.id);
-        const snap = await getDoc(ref);
-        if (!snap.exists()) {
-          const { id, ...payload } = t;
-          temuanBatch.set(doc(db, "temuan", id), {
-            ...payload,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-      }
-      await temuanBatch.commit();
-
-      // Batch 4: Log aktivitas sinkronisasi
-      await setDoc(doc(db, "log_aktivitas", `sync-${Date.now()}`), {
-        actorId: user.uid,
-        aksi: "firestore.seed_sync",
-        entitas: "system",
-        entitasId: "sipmi-seed-v1",
-        detail: "Sinkronisasi data awal kelas, audit, dan temuan ke Firestore.",
-        createdAt: serverTimestamp(),
-      });
-
-      setSyncMessage("Data kelas, audit, dan temuan berhasil disinkronkan ke Firestore.");
+      await seedInitialAcademicData(user.uid);
+      setSyncMessage("Data master awal berhasil dibuat di Cloud Firestore.");
     } catch (error) {
-      const msg =
-        error instanceof Error ? error.message : "Gagal menyinkronkan ke Firestore.";
-      setSyncError(msg);
-      handleFirestoreError(error, OperationType.WRITE, "kelas/audit/temuan", user);
+      setSyncError(
+        error instanceof Error ? error.message : "Gagal menyinkronkan data awal.",
+      );
     } finally {
       setIsSyncing(false);
     }
-  }, [user]);
+  }, [user, profile?.role]);
 
   const value = useMemo<FirebaseContextValue>(
     () => ({
       user,
+      profile,
+      privateInfo,
       authReady,
-      isAdminEmail: user?.email === ADMIN_EMAIL && user?.emailVerified === true,
+      profileLoading,
       isSyncing,
       syncMessage,
       syncError,
       signInWithGoogle,
-      signOutGoogle,
+      signInWithEmail,
+      registerWithEmail,
+      resendVerificationEmail,
+      reloadAuthUser,
+      logout,
+      refreshProfile,
       syncSeedDataToFirestore,
     }),
     [
       user,
+      profile,
+      privateInfo,
       authReady,
+      profileLoading,
       isSyncing,
       syncMessage,
       syncError,
       signInWithGoogle,
-      signOutGoogle,
+      signInWithEmail,
+      registerWithEmail,
+      resendVerificationEmail,
+      reloadAuthUser,
+      logout,
+      refreshProfile,
       syncSeedDataToFirestore,
     ],
   );

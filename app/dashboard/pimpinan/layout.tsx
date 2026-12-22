@@ -1,18 +1,12 @@
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+"use client";
+
 import { ShieldCheck } from "lucide-react";
-import { auth } from "@/lib/auth";
+import { AuthGuard } from "@/components/firebase/auth-guard";
+import { useFirebase } from "@/components/firebase/firebase-provider";
 import { LogoutButton } from "@/components/shared/logout-button";
 
-export const instant = false;
-
-export default async function PimpinanLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
-  if (session.user.role !== "pimpinan") redirect("/dashboard");
-
+function PimpinanLayoutInner({ children }: { children: React.ReactNode }) {
+  const { user, profile } = useFirebase();
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
@@ -25,7 +19,9 @@ export default async function PimpinanLayout({
               <p className="text-sm font-semibold text-slate-900">
                 SIPMI — Panel Pimpinan
               </p>
-              <p className="text-xs text-slate-500">{session.user.name}</p>
+              <p className="text-xs text-slate-500">
+                {profile?.name || user?.displayName || user?.email}
+              </p>
             </div>
           </div>
           <LogoutButton />
@@ -33,5 +29,15 @@ export default async function PimpinanLayout({
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
     </div>
+  );
+}
+
+export default function PimpinanLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <AuthGuard allowedRoles={["pimpinan", "admin"]}>
+      <PimpinanLayoutInner>{children}</PimpinanLayoutInner>
+    </AuthGuard>
   );
 }

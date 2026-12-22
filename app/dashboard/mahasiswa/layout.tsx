@@ -1,18 +1,12 @@
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+"use client";
+
 import { ShieldCheck } from "lucide-react";
-import { auth } from "@/lib/auth";
+import { AuthGuard } from "@/components/firebase/auth-guard";
+import { useFirebase } from "@/components/firebase/firebase-provider";
 import { LogoutButton } from "@/components/shared/logout-button";
 
-export const instant = false;
-
-export default async function MahasiswaLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
-  if (session.user.role !== "mahasiswa") redirect("/dashboard");
-
+function MahasiswaLayoutInner({ children }: { children: React.ReactNode }) {
+  const { user, profile, privateInfo } = useFirebase();
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
@@ -26,8 +20,8 @@ export default async function MahasiswaLayout({
                 SIPMI — Portal Mahasiswa
               </p>
               <p className="text-xs text-slate-500">
-                {session.user.name}
-                {session.user.nidnNim ? ` • NIM ${session.user.nidnNim}` : ""}
+                {profile?.name || user?.displayName || user?.email}
+                {privateInfo?.nidnNim ? ` • NIM ${privateInfo.nidnNim}` : ""}
               </p>
             </div>
           </div>
@@ -36,5 +30,15 @@ export default async function MahasiswaLayout({
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
     </div>
+  );
+}
+
+export default function MahasiswaLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <AuthGuard allowedRoles={["mahasiswa", "admin"]}>
+      <MahasiswaLayoutInner>{children}</MahasiswaLayoutInner>
+    </AuthGuard>
   );
 }

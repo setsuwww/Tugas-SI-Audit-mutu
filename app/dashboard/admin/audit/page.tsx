@@ -1,105 +1,280 @@
-import { asc, desc, eq } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+"use client";
 
-import { db } from "@/db";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Plus, Trash2 } from "lucide-react";
+import { useFirebase } from "@/components/firebase/firebase-provider";
 import {
-  audit,
-  kelas,
-  mataKuliah,
-  periodeAkademik,
-  periodeAudit,
-  user,
-} from "@/db/schema";
+  createAuditWithItems,
+  deleteAudit,
+  listAudits,
+  listInstrumen,
+  listKelas,
+  listPeriodeAudit,
+  listUsers,
+} from "@/lib/firestore-service";
+import {
+  STATUS_AUDIT_LABELS,
+  type AuditDoc,
+  type InstrumenDoc,
+  type KelasDoc,
+  type PeriodeAuditDoc,
+  type UserRecord,
+} from "@/lib/sipmi-types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog } from "@/components/ui/dialog";
 
-import { AuditManagement } from "@/components/admin/audit/audit-management";
+export default function AdminAuditPage() {
+  const { authReady, user } = useFirebase();
+  const [audits, setAudits] = useState<AuditDoc[]>([]);
+  const [periodeList, setPeriodeList] = useState<PeriodeAuditDoc[]>([]);
+  const [kelasList, setKelasList] = useState<KelasDoc[]>([]);
+  const [users, setUsers] = useState<UserRecord[]>([]);
+  const [instrumenList, setInstrumenList] = useState<InstrumenDoc[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    periodeAuditId: "",
+    kelasId: "",
+    auditorId: "",
+    tanggalAudit: "",
+  });
 
-export const instant = false;
+  const loadData = useCallback(async () => {
+    if (!authReady || !user) return;
+    setLoading(true);
+    try {
+      const [a, pa, k, u, ins] = await Promise.all([
+        listAudits(),
+        listPeriodeAudit(),
+        listKelas(),
+        listUsers(false),
+        listInstrumen(),
+      ]);
+      setAudits(a);
+      setPeriodeList(pa);
+      setKelasList(k);
+      setUsers(u);
+      setInstrumenList(ins);
+    } finally {
+      setLoading(false);
+    }
+  }, [authReady, user]);
 
-export default async function AuditPage() {
-  const dosenTable = alias(user, "dosen");
-  const auditorTable = alias(user, "auditor");
+  useEffect(() => {
+    const t = setTimeout(() => { void loadData(); }, 0);
+    return () => clearTimeout(t);
+  }, [loadData]);
 
-  const [periods, classes, auditors, audits] = await Promise.all([
-    db
-      .select({
-        id: periodeAudit.id,
-        nama: periodeAudit.nama,
-        status: periodeAudit.status,
-        periodeAkademikId: periodeAudit.periodeAkademikId,
-        tahun: periodeAkademik.tahun,
-        semester: periodeAkademik.semester,
-      })
-      .from(periodeAudit)
-      .innerJoin(
-        periodeAkademik,
-        eq(periodeAkademik.id, periodeAudit.periodeAkademikId),
-      )
-      .orderBy(desc(periodeAudit.createdAt)),
+  const auditorOptions = users.filter((u) => u.role === "auditor" || u.role === "admin");
 
-    db
-      .select({
-        id: kelas.id,
-        namaKelas: kelas.namaKelas,
-        mataKuliahId: kelas.mataKuliahId,
-        periodeAkademikId: kelas.periodeAkademikId,
-        kodeMK: mataKuliah.kode,
-        namaMK: mataKuliah.nama,
-        sks: mataKuliah.sks,
-        dosenId: kelas.dosenId,
-        namaDosen: dosenTable.name,
-      })
-      .from(kelas)
-      .innerJoin(mataKuliah, eq(mataKuliah.id, kelas.mataKuliahId))
-      .innerJoin(dosenTable, eq(dosenTable.id, kelas.dosenId))
-      .orderBy(asc(mataKuliah.kode), asc(kelas.namaKelas)),
-
-    db
-      .select({
-        id: user.id,
-        name: user.name,
-        nidnNim: user.nidnNim,
-      })
-      .from(user)
-      .where(eq(user.role, "auditor"))
-      .orderBy(asc(user.name)),
-
-    db
-      .select({
-        id: audit.id,
-        periodeAuditId: audit.periodeAuditId,
-        kelasId: audit.kelasId,
-        auditorId: audit.auditorId,
-        tanggalAudit: audit.tanggalAudit,
-        status: audit.status,
-        skor: audit.skor,
-        periodeNama: periodeAudit.nama,
-        tahun: periodeAkademik.tahun,
-        semester: periodeAkademik.semester,
-        namaKelas: kelas.namaKelas,
-        kodeMK: mataKuliah.kode,
-        namaMK: mataKuliah.nama,
-        namaDosen: dosenTable.name,
-        namaAuditor: auditorTable.name,
-      })
-      .from(audit)
-      .innerJoin(periodeAudit, eq(periodeAudit.id, audit.periodeAuditId))
-      .innerJoin(
-        periodeAkademik,
-        eq(periodeAkademik.id, periodeAudit.periodeAkademikId),
-      )
-      .innerJoin(kelas, eq(kelas.id, audit.kelasId))
-      .innerJoin(mataKuliah, eq(mataKuliah.id, kelas.mataKuliahId))
-      .innerJoin(dosenTable, eq(dosenTable.id, kelas.dosenId))
-      .innerJoin(auditorTable, eq(auditorTable.id, audit.auditorId))
-      .orderBy(desc(audit.createdAt)),
-  ]);
+  async function handleCreate() {
+    const pa = periodeList.find((p) => p.id === form.periodeAuditId);
+    const k = kelasList.find((item) => item.id === form.kelasId);
+    const aud = auditorOptions.find((u) => u.uid === form.auditorId);
+    if (!pa || !k || !aud) {
+      toast.error("Periode audit, kelas, dan auditor wajib dipilih.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await createAuditWithItems({
+        periodeAuditId: pa.id,
+        periodeAuditNama: pa.nama,
+        batasTindakanKorektifHari: pa.batasTindakanKorektifHari,
+        kelas: k,
+        auditorId: aud.uid,
+        auditorNama: aud.name,
+        tanggalAudit: form.tanggalAudit || undefined,
+        instrumenList,
+      });
+      toast.success("Audit dijadwalkan & checklist dibuat otomatis.");
+      setOpen(false);
+      await loadData();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal membuat audit.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <AuditManagement
-      periods={periods}
-      classes={classes}
-      auditors={auditors}
-      audits={audits}
-    />
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-medium text-slate-500">Admin / Audit</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+            Manajemen Audit
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Buat jadwal audit per kelas dan tugaskan auditor. Item checklist
+            akan disalin otomatis dari instrumen aktif.
+          </p>
+        </div>
+        <Button
+          isDisabled={
+            periodeList.length === 0 ||
+            kelasList.length === 0 ||
+            auditorOptions.length === 0
+          }
+          onPress={() => {
+            setForm({
+              periodeAuditId: periodeList[0]?.id || "",
+              kelasId: kelasList[0]?.id || "",
+              auditorId: auditorOptions[0]?.uid || "",
+              tanggalAudit: "",
+            });
+            setOpen(true);
+          }}
+          className="gap-1.5"
+        >
+          <Plus size={16} />
+          <span>Jadwalkan Audit</span>
+        </Button>
+      </div>
+
+      <div className="overflow-x-auto rounded-sm border border-slate-200 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+            <tr>
+              <th className="px-4 py-3">Kelas</th>
+              <th className="px-4 py-3">Periode Audit</th>
+              <th className="px-4 py-3">Auditor</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">Skor</th>
+              <th className="px-4 py-3 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {loading ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                  Memuat data audit...
+                </td>
+              </tr>
+            ) : audits.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                  Belum ada jadwal audit.
+                </td>
+              </tr>
+            ) : (
+              audits.map((a) => (
+                <tr key={a.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-3">
+                    <p className="font-medium text-slate-900">
+                      {a.kodeMK} — {a.namaMK} ({a.namaKelas})
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Dosen: {a.dosenNama || "—"}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3 text-slate-600">
+                    {a.periodeAuditNama}
+                  </td>
+                  <td className="px-4 py-3 text-slate-600">
+                    {a.auditorNama || a.auditorId}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="rounded-sm border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700">
+                      {STATUS_AUDIT_LABELS[a.status]}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 font-semibold text-slate-900">
+                    {a.skor !== undefined ? a.skor : "—"}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onPress={async () => {
+                        await deleteAudit(a.id);
+                        toast.success("Audit dihapus.");
+                        await loadData();
+                      }}
+                    >
+                      <Trash2 size={14} className="text-red-600" />
+                    </Button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <Dialog isOpen={open} onOpenChange={setOpen}>
+        <div className="space-y-4">
+          <h2 className="text-lg font-semibold text-slate-900">
+            Jadwalkan Audit Baru
+          </h2>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Periode Audit</Label>
+              <select
+                value={form.periodeAuditId}
+                onChange={(e) =>
+                  setForm({ ...form, periodeAuditId: e.target.value })
+                }
+                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                {periodeList.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nama}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Kelas</Label>
+              <select
+                value={form.kelasId}
+                onChange={(e) => setForm({ ...form, kelasId: e.target.value })}
+                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                {kelasList.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.kodeMK} — {k.namaMK} ({k.namaKelas}) • {k.dosenNama}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Auditor</Label>
+              <select
+                value={form.auditorId}
+                onChange={(e) => setForm({ ...form, auditorId: e.target.value })}
+                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                {auditorOptions.map((u) => (
+                  <option key={u.uid} value={u.uid}>
+                    {u.name} ({u.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Tanggal Audit</Label>
+              <Input
+                type="date"
+                value={form.tanggalAudit}
+                onChange={(e) => setForm({ ...form, tanggalAudit: e.target.value })}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onPress={() => setOpen(false)}>
+              Batal
+            </Button>
+            <Button isDisabled={saving} onPress={() => void handleCreate()}>
+              {saving ? "Menjadwalkan..." : "Simpan Jadwal"}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    </div>
   );
 }

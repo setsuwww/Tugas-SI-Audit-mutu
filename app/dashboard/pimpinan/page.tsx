@@ -1,18 +1,80 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
-  BookOpen,
-  ClipboardCheck,
+  Activity,
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
+  ClipboardCheck,
   Star,
 } from "lucide-react";
-import { getLocalStore } from "@/lib/local-store";
 
-export const instant = false;
+import {
+  listAudits,
+  listEvaluasi,
+  listKelas,
+  listLogs,
+  listTemuan,
+  listTindakan,
+} from "@/lib/firestore-service";
+import {
+  formatTanggalId,
+  STATUS_AUDIT_LABELS,
+  type AuditDoc,
+  type EvaluasiMahasiswaDoc,
+  type KelasDoc,
+  type LogAktivitasDoc,
+  type TemuanDoc,
+  type TindakanKorektifDoc,
+} from "@/lib/sipmi-types";
 
 export default function PimpinanDashboardPage() {
-  const store = getLocalStore();
+  const [kelasList, setKelasList] = useState<KelasDoc[]>([]);
+  const [audits, setAudits] = useState<AuditDoc[]>([]);
+  const [temuanList, setTemuanList] = useState<TemuanDoc[]>([]);
+  const [tindakanList, setTindakanList] = useState<TindakanKorektifDoc[]>([]);
+  const [evaluasiList, setEvaluasiList] = useState<EvaluasiMahasiswaDoc[]>([]);
+  const [logs, setLogs] = useState<LogAktivitasDoc[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const scoredAudits = store.audits.filter((a) => a.skor !== null);
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [k, a, t, tk, ev, lg] = await Promise.all([
+        listKelas([]),
+        listAudits([]),
+        listTemuan([]),
+        listTindakan([]),
+        listEvaluasi([]),
+        listLogs(),
+      ]);
+      setKelasList(k);
+      setAudits(a);
+      setTemuanList(t);
+      setTindakanList(tk);
+      setEvaluasiList(ev);
+      setLogs(
+        lg.sort((x, y) =>
+          (y.createdAt ?? "").localeCompare(x.createdAt ?? ""),
+        ),
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Gagal memuat laporan eksekutif.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => { void load(); }, 0);
+    return () => clearTimeout(t);
+  }, [load]);
+
+  const scoredAudits = audits.filter((a) => typeof a.skor === "number");
   const avgAuditScore =
     scoredAudits.length > 0
       ? (
@@ -20,15 +82,13 @@ export default function PimpinanDashboardPage() {
           scoredAudits.length
         ).toFixed(1)
       : "—";
-
-  const openTemuan = store.temuan.filter((t) => t.status !== "ditutup").length;
-  const closedTemuan = store.temuan.filter((t) => t.status === "ditutup").length;
-
+  const openTemuan = temuanList.filter((t) => t.status !== "ditutup").length;
+  const closedTemuan = temuanList.filter((t) => t.status === "ditutup").length;
   const avgEvaluasi =
-    store.evaluasi.length > 0
+    evaluasiList.length > 0
       ? (
-          store.evaluasi.reduce((sum, e) => sum + e.skorRata, 0) /
-          store.evaluasi.length
+          evaluasiList.reduce((sum, e) => sum + e.skorRata, 0) /
+          evaluasiList.length
         ).toFixed(1)
       : "—";
 
@@ -43,7 +103,8 @@ export default function PimpinanDashboardPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
           Pantauan menyeluruh capaian audit mutu internal, status temuan dan
-          tindakan korektif, serta rata-rata evaluasi mahasiswa.
+          tindakan korektif, serta rata-rata evaluasi mahasiswa secara langsung
+          dari Cloud Firestore.
         </p>
       </section>
 
@@ -51,26 +112,26 @@ export default function PimpinanDashboardPage() {
         {[
           {
             label: "Total Kelas Diaudit",
-            value: String(store.audits.length),
-            desc: `${store.kelas.length} kelas aktif`,
+            value: String(audits.length),
+            desc: `${kelasList.length} kelas aktif`,
             icon: BookOpen,
           },
           {
             label: "Rata-rata Skor Audit",
-            value: avgAuditScore === "—" ? "—" : `${avgAuditScore}`,
+            value: avgAuditScore,
             desc: `${scoredAudits.length} kelas sudah dinilai`,
             icon: ClipboardCheck,
           },
           {
             label: "Temuan Aktif / Ditutup",
             value: `${openTemuan} / ${closedTemuan}`,
-            desc: `${store.tindakan.length} rencana tindakan korektif`,
+            desc: `${tindakanList.length} rencana tindakan korektif`,
             icon: AlertTriangle,
           },
           {
             label: "Rata-rata Evaluasi Mahasiswa",
             value: avgEvaluasi === "—" ? "—" : `${avgEvaluasi} / 5`,
-            desc: `${store.evaluasi.length} respon terkumpul`,
+            desc: `${evaluasiList.length} respon terkumpul`,
             icon: Star,
           },
         ].map((card) => {
@@ -89,7 +150,7 @@ export default function PimpinanDashboardPage() {
                 </div>
               </div>
               <p className="mt-4 text-2xl font-semibold text-slate-900">
-                {card.value}
+                {loading ? "…" : card.value}
               </p>
               <p className="mt-1 text-xs text-slate-500">{card.desc}</p>
             </div>
@@ -115,35 +176,85 @@ export default function PimpinanDashboardPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {store.audits.map((a) => {
-                const k = store.kelas.find((item) => item.id === a.kelasId);
-                return (
+              {loading ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-5 py-6 text-center text-sm text-slate-500"
+                  >
+                    Memuat ringkasan audit…
+                  </td>
+                </tr>
+              ) : audits.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-5 py-6 text-center text-sm text-slate-500"
+                  >
+                    Belum ada data audit.
+                  </td>
+                </tr>
+              ) : (
+                audits.map((a) => (
                   <tr key={a.id} className="hover:bg-slate-50">
                     <td className="px-5 py-3.5 font-medium text-slate-900">
-                      {k ? `${k.kodeMK} — ${k.namaMK} (${k.namaKelas})` : a.kelasId}
+                      {a.kodeMK ? `${a.kodeMK} — ` : ""}
+                      {a.namaMK ?? a.kelasId}{" "}
+                      {a.namaKelas ? `(${a.namaKelas})` : ""}
                     </td>
                     <td className="px-5 py-3.5 text-slate-600">
-                      {k?.prodiNama ?? "—"}
+                      {a.prodiNama ?? "—"}
                     </td>
                     <td className="px-5 py-3.5 text-slate-600">
-                      {k?.dosenNama ?? "—"}
+                      {a.dosenNama ?? "—"}
                     </td>
                     <td className="px-5 py-3.5">
                       <span className="inline-flex items-center gap-1 rounded-sm border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700">
                         <CheckCircle2 size={12} />
-                        {a.status.replaceAll("_", " ")}
+                        {STATUS_AUDIT_LABELS[a.status]}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 font-semibold text-slate-900">
-                      {a.skor !== null ? a.skor : "—"}
+                      {typeof a.skor === "number" ? a.skor : "—"}
                     </td>
                   </tr>
-                );
-              })}
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </section>
+
+      {logs.length > 0 && (
+        <section className="rounded-sm border border-slate-200 bg-white">
+          <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-4">
+            <Activity size={16} className="text-slate-600" />
+            <h2 className="text-base font-semibold text-slate-900">
+              Log Aktivitas Terbaru
+            </h2>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {logs.slice(0, 10).map((lg) => (
+              <div
+                key={lg.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs"
+              >
+                <div>
+                  <span className="font-mono font-semibold text-slate-800">
+                    {lg.aksi}
+                  </span>{" "}
+                  <span className="text-slate-600">
+                    {lg.detail ?? `${lg.entitas}/${lg.entitasId ?? ""}`}
+                  </span>
+                </div>
+                <span className="text-slate-400">
+                  {formatTanggalId(lg.createdAt)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

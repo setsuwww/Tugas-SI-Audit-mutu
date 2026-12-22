@@ -1,245 +1,178 @@
-import { redirect } from "next/navigation";
-import { headers } from "next/headers";
-import { and, desc, eq, inArray } from "drizzle-orm";
+"use client";
 
-import { auth } from "@/lib/auth";
-import { db } from "@/db";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { FileWarning } from "lucide-react";
 
-import { user, periodeAkademik } from "@/db/schema/core";
-import { kelas, mataKuliah } from "@/db/schema/akademik";
+import { useFirebase } from "@/components/firebase/firebase-provider";
+import { Input } from "@/components/ui/input";
+import { listTemuan, where } from "@/lib/firestore-service";
 import {
-  audit,
-  auditItem,
-  periodeAudit,
-  temuan,
-  tindakanKorektif,
-  verifikasi,
-} from "@/db/schema/audit";
-import { instrumen } from "@/db/schema/mutu";
+  formatTanggalId,
+  KATEGORI_TEMUAN_LABELS,
+  STATUS_TEMUAN_LABELS,
+  type StatusTemuan,
+  type TemuanDoc,
+} from "@/lib/sipmi-types";
 
-import { TemuanManagement } from "@/components/auditor/temuan/temuan-management";
-
-export const instant = false;
-
-export default async function AuditorTemuanPage() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (!session?.user?.id) {
-    redirect("/login");
+function badgeClass(status: string) {
+  if (status === "ditutup") {
+    return "border-emerald-200 bg-emerald-50 text-emerald-700";
   }
-
-  const [currentUser] = await db
-    .select({
-      id: user.id,
-      role: user.role,
-      aktif: user.aktif,
-    })
-    .from(user)
-    .where(eq(user.id, session.user.id))
-    .limit(1);
-
-  if (
-    !currentUser ||
-    currentUser.role !== "auditor" ||
-    !currentUser.aktif
-  ) {
-    redirect("/dashboard");
+  if (["menunggu_verifikasi", "observasi"].includes(status)) {
+    return "border-amber-200 bg-amber-50 text-amber-700";
   }
+  if (["mayor", "terbuka"].includes(status)) {
+    return "border-red-200 bg-red-50 text-red-700";
+  }
+  return "border-slate-200 bg-slate-50 text-slate-700";
+}
 
-  // Audit yang ditugaskan kepada auditor.
-  const auditRows = await db
-    .select({
-      id: audit.id,
-      status: audit.status,
-      kelasId: kelas.id,
-      dosenId: kelas.dosenId,
-      dosenNama: user.name,
-      namaKelas: kelas.namaKelas,
-      kodeMataKuliah: mataKuliah.kode,
-      namaMataKuliah: mataKuliah.nama,
-      periodeAkademikId: kelas.periodeAkademikId,
-      tahunAkademik: periodeAkademik.tahun,
-      semesterAkademik: periodeAkademik.semester,
-      namaPeriodeAudit: periodeAudit.nama,
-      batasTindakanKorektifHari:
-        periodeAudit.batasTindakanKorektifHari,
-    })
-    .from(audit)
-    .innerJoin(kelas, eq(audit.kelasId, kelas.id))
-    .innerJoin(mataKuliah, eq(kelas.mataKuliahId, mataKuliah.id))
-    .innerJoin(user, eq(kelas.dosenId, user.id))
-    .innerJoin(
-      periodeAkademik,
-      eq(kelas.periodeAkademikId, periodeAkademik.id),
-    )
-    .innerJoin(
-      periodeAudit,
-      eq(audit.periodeAuditId, periodeAudit.id),
-    )
-    .where(eq(audit.auditorId, currentUser.id))
-    .orderBy(desc(audit.createdAt));
-
-  const auditIds = auditRows.map((item) => item.id);
-
-  // Instrumen yang dapat dikaitkan dengan temuan baru.
-  const auditItemRows =
-    auditIds.length > 0
-      ? await db
-          .select({
-            id: auditItem.id,
-            auditId: auditItem.auditId,
-            kode: instrumen.kode,
-            pertanyaan: instrumen.pertanyaan,
-          })
-          .from(auditItem)
-          .innerJoin(
-            instrumen,
-            eq(auditItem.instrumenId, instrumen.id),
-          )
-          .where(inArray(auditItem.auditId, auditIds))
-      : [];
-
-  // Temuan hanya dari audit milik auditor yang sedang login.
-  const findingRows =
-    auditIds.length > 0
-      ? await db
-          .select({
-            id: temuan.id,
-            kode: temuan.kode,
-            auditId: temuan.auditId,
-            auditItemId: temuan.auditItemId,
-            kategori: temuan.kategori,
-            deskripsi: temuan.deskripsi,
-            akibat: temuan.akibat,
-            rekomendasi: temuan.rekomendasi,
-            status: temuan.status,
-            tenggat: temuan.tenggat,
-            ditutupPada: temuan.ditutupPada,
-            createdAt: temuan.createdAt,
-
-            namaKelas: kelas.namaKelas,
-            dosenNama: user.name,
-            dosenId: kelas.dosenId,
-            kodeMataKuliah: mataKuliah.kode,
-            namaMataKuliah: mataKuliah.nama,
-            tahunAkademik: periodeAkademik.tahun,
-            semesterAkademik: periodeAkademik.semester,
-            namaPeriodeAudit: periodeAudit.nama,
-          })
-          .from(temuan)
-          .innerJoin(audit, eq(temuan.auditId, audit.id))
-          .innerJoin(kelas, eq(audit.kelasId, kelas.id))
-          .innerJoin(mataKuliah, eq(kelas.mataKuliahId, mataKuliah.id))
-          .innerJoin(user, eq(kelas.dosenId, user.id))
-          .innerJoin(
-            periodeAkademik,
-            eq(kelas.periodeAkademikId, periodeAkademik.id),
-          )
-          .innerJoin(
-            periodeAudit,
-            eq(audit.periodeAuditId, periodeAudit.id),
-          )
-          .where(eq(audit.auditorId, currentUser.id))
-          .orderBy(desc(temuan.createdAt))
-      : [];
-
-  const findingIds = findingRows.map((item) => item.id);
-
-  // Tindakan korektif yang telah dibuat dosen.
-  const actionRows =
-    findingIds.length > 0
-      ? await db
-          .select({
-            id: tindakanKorektif.id,
-            temuanId: tindakanKorektif.temuanId,
-            akarMasalah: tindakanKorektif.akarMasalah,
-            koreksi: tindakanKorektif.koreksi,
-            tindakanPencegahan: tindakanKorektif.tindakanPencegahan,
-            penanggungJawabId: tindakanKorektif.penanggungJawabId,
-            batasWaktu: tindakanKorektif.batasWaktu,
-            status: tindakanKorektif.status,
-            catatanPersetujuan: tindakanKorektif.catatanPersetujuan,
-            diajukanPada: tindakanKorektif.diajukanPada,
-            selesaiPada: tindakanKorektif.selesaiPada,
-          })
-          .from(tindakanKorektif)
-          .where(inArray(tindakanKorektif.temuanId, findingIds))
-          .orderBy(desc(tindakanKorektif.createdAt))
-      : [];
-
-  const personIds = [
-    ...new Set(actionRows.map((item) => item.penanggungJawabId)),
-  ];
-
-  const people =
-    personIds.length > 0
-      ? await db
-          .select({
-            id: user.id,
-            name: user.name,
-          })
-          .from(user)
-          .where(inArray(user.id, personIds))
-      : [];
-
-  const personMap = new Map(
-    people.map((person) => [person.id, person.name]),
+export default function AuditorTemuanPage() {
+  const { user, profile } = useFirebase();
+  const [temuanList, setTemuanList] = useState<TemuanDoc[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"semua" | StatusTemuan>(
+    "semua",
   );
 
-  const actionIds = actionRows.map((item) => item.id);
+  const load = useCallback(async () => {
+    if (!user || !profile) return;
+    setLoading(true);
+    try {
+      const scope =
+        profile.role === "admin" ? [] : [where("auditorId", "==", user.uid)];
+      const data = await listTemuan(scope);
+      setTemuanList(data);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Gagal memuat daftar temuan.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [user, profile]);
 
-  const verificationRows =
-    actionIds.length > 0
-      ? await db
-          .select({
-            id: verifikasi.id,
-            tindakanId: verifikasi.tindakanId,
-            hasil: verifikasi.hasil,
-            catatan: verifikasi.catatan,
-            createdAt: verifikasi.createdAt,
-          })
-          .from(verifikasi)
-          .where(inArray(verifikasi.tindakanId, actionIds))
-          .orderBy(desc(verifikasi.createdAt))
-      : [];
+  useEffect(() => {
+    const t = setTimeout(() => { void load(); }, 0);
+    return () => clearTimeout(t);
+  }, [load]);
 
-  const findings = findingRows.map((finding) => ({
-    ...finding,
-    tindakan: actionRows
-      .filter((action) => action.temuanId === finding.id)
-      .map((action) => ({
-        ...action,
-        penanggungJawabNama:
-          personMap.get(action.penanggungJawabId) ?? "Pengguna tidak ditemukan",
-        verifikasi: verificationRows.filter(
-          (verification) => verification.tindakanId === action.id,
-        ),
-      })),
-  }));
-
-  const auditOptions = auditRows
-    .filter((item) =>
-      ["dijadwalkan", "berjalan"].includes(item.status),
-    )
-    .map((item) => ({
-      id: item.id,
-      label: `${item.kodeMataKuliah} — ${item.namaMataKuliah} / Kelas ${item.namaKelas}`,
-      dosenNama: item.dosenNama,
-      namaPeriodeAudit: item.namaPeriodeAudit,
-      items: auditItemRows
-        .filter((auditItem) => auditItem.auditId === item.id)
-        .map((auditItem) => ({
-          id: auditItem.id,
-          label: `${auditItem.kode} — ${auditItem.pertanyaan}`,
-        })),
-    }));
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return temuanList.filter((t) => {
+      if (statusFilter !== "semua" && t.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        t.kode.toLowerCase().includes(q) ||
+        t.deskripsi.toLowerCase().includes(q) ||
+        (t.kodeInstrumen ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [temuanList, search, statusFilter]);
 
   return (
-    <TemuanManagement
-      findings={findings}
-      auditOptions={auditOptions}
-    />
+    <div className="space-y-6">
+      <section>
+        <p className="text-sm font-medium text-slate-500">
+          Panel Auditor / Daftar Temuan
+        </p>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+          Temuan Audit
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Pantau seluruh temuan ketidaksesuaian dari kelas yang Anda audit.
+        </p>
+      </section>
+
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Cari kode temuan atau deskripsi..."
+          className="sm:max-w-xs"
+        />
+        <select
+          value={statusFilter}
+          onChange={(e) =>
+            setStatusFilter(e.target.value as "semua" | StatusTemuan)
+          }
+          className="h-10 rounded-sm border border-slate-200 bg-white px-3 text-sm"
+        >
+          <option value="semua">Semua Status</option>
+          <option value="terbuka">Terbuka</option>
+          <option value="menunggu_tindakan">Menunggu Tindakan</option>
+          <option value="dalam_perbaikan">Dalam Perbaikan</option>
+          <option value="menunggu_verifikasi">Menunggu Verifikasi</option>
+          <option value="ditutup">Ditutup</option>
+        </select>
+      </div>
+
+      {loading ? (
+        <div className="rounded-sm border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          Memuat temuan…
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-sm border border-dashed border-slate-300 bg-white p-10 text-center">
+          <FileWarning className="mx-auto text-slate-400" size={28} />
+          <p className="mt-3 text-sm font-medium text-slate-800">
+            Tidak ada temuan yang cocok
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((t) => (
+            <article
+              key={t.id}
+              className="rounded-sm border border-slate-200 bg-white p-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs font-semibold text-slate-900">
+                    {t.kode}
+                  </span>
+                  <span
+                    className={`rounded-sm border px-2 py-0.5 text-[11px] font-medium ${badgeClass(
+                      t.kategori,
+                    )}`}
+                  >
+                    {KATEGORI_TEMUAN_LABELS[t.kategori]}
+                  </span>
+                  {t.kodeInstrumen && (
+                    <span className="text-xs text-slate-500">
+                      Instrumen: {t.kodeInstrumen}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`rounded-sm border px-2 py-0.5 text-[11px] font-medium ${badgeClass(
+                    t.status,
+                  )}`}
+                >
+                  {STATUS_TEMUAN_LABELS[t.status]}
+                </span>
+              </div>
+              <p className="mt-2.5 text-sm text-slate-800">{t.deskripsi}</p>
+              {(t.akibat || t.rekomendasi) && (
+                <div className="mt-3 grid gap-3 rounded-sm bg-slate-50 p-3 text-xs text-slate-600 sm:grid-cols-2">
+                  <div>
+                    <p className="font-semibold text-slate-700">Akibat</p>
+                    <p className="mt-0.5">{t.akibat || "—"}</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-slate-700">Rekomendasi</p>
+                    <p className="mt-0.5">{t.rekomendasi || "—"}</p>
+                  </div>
+                </div>
+              )}
+              <p className="mt-3 text-xs text-slate-500">
+                Tenggat perbaikan: {formatTanggalId(t.tenggat)}
+              </p>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

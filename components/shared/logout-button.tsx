@@ -1,13 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
+import { useFirebase } from "@/components/firebase/firebase-provider";
 import { Button } from "@/components/ui/button";
 
 export function LogoutButton() {
+  const router = useRouter();
+  const { logout } = useFirebase();
+
   async function handleLogout() {
-    await authClient.signOut();
-    window.location.assign("/login");
+    await logout();
+    router.replace("/login");
   }
 
   return (

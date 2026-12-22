@@ -1,64 +1,29 @@
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+"use client";
 
-import { auth } from "@/lib/auth";
-import { db } from "@/db";
-import { user } from "@/db/schema/core";
-
-import { eq } from "drizzle-orm";
+import { AuthGuard } from "@/components/firebase/auth-guard";
+import { useFirebase } from "@/components/firebase/firebase-provider";
 import { LayoutDashboardAuditor } from "@/components/auditor/layout-dashboard-auditor";
 
-export const instant = false;
-
-export default async function AuditorLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (!session?.user?.id) {
-    redirect("/login");
-  }
-
-  const [dbUser] = await db
-    .select({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      aktif: user.aktif,
-    })
-    .from(user)
-    .where(eq(user.id, session.user.id))
-    .limit(1);
-
-  const currentUser = dbUser ?? {
-    id: session.user.id,
-    name: session.user.name,
-    email: session.user.email,
-    role: session.user.role,
-    aktif: session.user.aktif,
-  };
-
-  if (!currentUser || !currentUser.aktif) {
-    redirect("/login");
-  }
-
-  if (currentUser.role !== "auditor") {
-    redirect("/dashboard");
-  }
-
+function AuditorLayoutInner({ children }: { children: React.ReactNode }) {
+  const { user, profile } = useFirebase();
   return (
     <LayoutDashboardAuditor
       user={{
-        name: currentUser.name,
-        email: currentUser.email,
+        name: profile?.name || user?.displayName || "Auditor",
+        email: user?.email || "",
       }}
     >
       {children}
     </LayoutDashboardAuditor>
+  );
+}
+
+export default function AuditorLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <AuthGuard allowedRoles={["auditor", "admin"]}>
+      <AuditorLayoutInner>{children}</AuditorLayoutInner>
+    </AuthGuard>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { LogOut, ChevronDown } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
+import { useFirebase } from "@/components/firebase/firebase-provider";
 import { SidebarAdminMobile } from "./sidebar-admin";
 
 type HeaderAdminProps = {
@@ -12,11 +12,11 @@ type HeaderAdminProps = {
 
 export function HeaderAdmin({ name, email }: HeaderAdminProps) {
   const router = useRouter();
+  const { logout } = useFirebase();
 
   async function handleLogout() {
-    await authClient.signOut();
-    router.push("/login");
-    router.refresh();
+    await logout();
+    router.replace("/login");
   }
 
   return (
@@ -43,7 +43,8 @@ export function HeaderAdmin({ name, email }: HeaderAdminProps) {
         </div>
 
         <button
-          onClick={handleLogout}
+          type="button"
+          onClick={() => void handleLogout()}
           className="flex items-center gap-2 rounded-sm border border-slate-200 px-3 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
         >
           <LogOut size={15} />
