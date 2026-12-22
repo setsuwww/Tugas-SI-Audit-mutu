@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
+  ArrowLeft,
   CheckCircle2,
   Clock3,
   ExternalLink,
+  PencilLine,
   Plus,
   Send,
   Trash2,
@@ -36,6 +39,7 @@ import {
 } from "@/lib/firestore-service";
 import {
   formatTanggalId,
+  KATEGORI_TEMUAN_LABELS,
   STATUS_TINDAKAN_LABELS,
   type BuktiDoc,
   type TemuanDoc,
@@ -43,17 +47,55 @@ import {
   type VerifikasiDoc,
 } from "@/lib/sipmi-types";
 
+type PlanFormState = {
+  akarMasalah: string;
+  koreksi: string;
+  tindakanPencegahan: string;
+  batasWaktu: string;
+};
+
+const EMPTY_PLAN_FORM: PlanFormState = {
+  akarMasalah: "",
+  koreksi: "",
+  tindakanPencegahan: "",
+  batasWaktu: "",
+};
+
 function badgeClass(status: string) {
-  if (["selesai", "disetujui"].includes(status)) {
+  if (["selesai", "disetujui", "efektif"].includes(status)) {
     return "border-emerald-200 bg-emerald-50 text-emerald-700";
   }
-  if (["diajukan", "dikerjakan"].includes(status)) {
+  if (["diajukan", "dikerjakan", "observasi"].includes(status)) {
     return "border-amber-200 bg-amber-50 text-amber-700";
   }
-  if (status === "ditolak") {
+  if (["ditolak", "mayor", "belum_efektif"].includes(status)) {
     return "border-red-200 bg-red-50 text-red-700";
   }
   return "border-slate-200 bg-slate-50 text-slate-700";
+}
+
+function isValidHttpUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (trimmed.length < 8 || trimmed.length > 500) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function validatePlanForm(form: PlanFormState): string | null {
+  if (form.akarMasalah.trim().length < 5) {
+    return "Analisis akar masalah minimal 5 karakter.";
+  }
+  if (form.koreksi.trim().length < 5) {
+    return "Tindakan koreksi minimal 5 karakter.";
+  }
+  if (!form.batasWaktu || form.batasWaktu.trim().length < 4) {
+    return "Batas waktu penyelesaian wajib diisi.";
+  }
+  return null;
 }
 
 export default function DosenTindakanKorektifPage() {
@@ -65,19 +107,22 @@ export default function DosenTindakanKorektifPage() {
   const [loading, setLoading] = useState(true);
 
   const [selectedTemuanId, setSelectedTemuanId] = useState<string>("");
-  const [planForm, setPlanForm] = useState({
-    akarMasalah: "",
-    koreksi: "",
-    tindakanPencegahan: "",
-    batasWaktu: "",
-  });
+  const [planForm, setPlanForm] = useState<PlanFormState>(EMPTY_PLAN_FORM);
   const [savingPlan, setSavingPlan] = useState(false);
+
+  const [editingTkId, setEditingTkId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<PlanFormState>(EMPTY_PLAN_FORM);
 
   const [execNotes, setExecNotes] = useState<Record<string, string>>({});
   const [buktiForms, setBuktiForms] = useState<
     Record<string, { namaFile: string; url: string }>
   >({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+
+  const appliedQueryRef = useRef(false);
+  const createSectionRef = useRef<HTMLElement | null>(null);
+  const cardRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const load = useCallback(async () => {
     if (!user || !profile) return;
@@ -112,11 +157,87 @@ export default function DosenTindakanKorektifPage() {
     return () => clearTimeout(t);
   }, [load]);
 
+  // Baca ?temuanId=... dari window.location.search agar aman dengan cacheComponents Next.js 16
+  useEffect(() => {
+    if (loading || appliedQueryRef.current) return;
+    const requestedTemuanId =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("temuanId")?.trim() ?? ""
+        : "";
+    if (!requestedTemuanId) {
+      appliedQueryRef.current = true;
+      return;
+    }
+
+    const matchedTemuan = temuanList.find((t) => t.id === requestedTemuanId);
+    const existingTk = tindakanList.find(
+      (tk) => tk.temuanId === requestedTemuanId,
+    );
+
+    appliedQueryRef.current = true;
+    const timer = setTimeout(() => {
+      if (existingTk) {
+        setHighlightedId(existingTk.id);
+        if (existingTk.status === "draft" || existingTk.status === "ditolak") {
+          setEditingTkId(existingTk.id);
+          setEditForm({
+            akarMasalah: existingTk.akarMasalah,
+            koreksi: existingTk.koreksi,
+            tindakanPencegahan: existingTk.tindakanPencegahan ?? "",
+            batasWaktu: existingTk.batasWaktu,
+          });
+        }
+        cardRefs.current[existingTk.id]?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      } else if (matchedTemuan && matchedTemuan.status !== "ditutup") {
+        setSelectedTemuanId(matchedTemuan.id);
+        setPlanForm((prev) => ({
+          ...prev,
+          batasWaktu: prev.batasWaktu || matchedTemuan.tenggat || "",
+        }));
+        setHighlightedId("create-form");
+        createSectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }
+    }, 50);
+
+    return () => clearTimeout(timer);
+  }, [loading, temuanList, tindakanList]);
+
   const temuanWithoutAction = temuanList.filter(
     (t) =>
       t.status !== "ditutup" &&
       !tindakanList.some((tk) => tk.temuanId === t.id),
   );
+
+  const selectedTemuan = temuanWithoutAction.find(
+    (t) => t.id === selectedTemuanId,
+  );
+
+  function handleSelectTemuan(nextId: string) {
+    setSelectedTemuanId(nextId);
+    const target = temuanWithoutAction.find((t) => t.id === nextId);
+    if (target?.tenggat) {
+      setPlanForm((prev) => ({
+        ...prev,
+        batasWaktu: prev.batasWaktu || target.tenggat || "",
+      }));
+    }
+  }
+
+  function startEditPlan(tk: TindakanKorektifDoc) {
+    setEditingTkId(tk.id);
+    setEditForm({
+      akarMasalah: tk.akarMasalah,
+      koreksi: tk.koreksi,
+      tindakanPencegahan: tk.tindakanPencegahan ?? "",
+      batasWaktu: tk.batasWaktu,
+    });
+  }
 
   async function handleSaveNewPlan(status: "draft" | "diajukan") {
     if (!user || !profile) return;
@@ -125,12 +246,9 @@ export default function DosenTindakanKorektifPage() {
       toast.error("Pilih temuan yang akan dibuatkan rencana tindakan.");
       return;
     }
-    if (
-      planForm.akarMasalah.trim().length < 5 ||
-      planForm.koreksi.trim().length < 5 ||
-      !planForm.batasWaktu
-    ) {
-      toast.error("Lengkapi akar masalah, koreksi, dan batas waktu.");
+    const validationError = validatePlanForm(planForm);
+    if (validationError) {
+      toast.error(validationError);
       return;
     }
     setSavingPlan(true);
@@ -146,12 +264,8 @@ export default function DosenTindakanKorektifPage() {
         status,
       });
       setSelectedTemuanId("");
-      setPlanForm({
-        akarMasalah: "",
-        koreksi: "",
-        tindakanPencegahan: "",
-        batasWaktu: "",
-      });
+      setPlanForm(EMPTY_PLAN_FORM);
+      setHighlightedId(null);
       toast.success(
         status === "diajukan"
           ? "Rencana tindakan korektif diajukan ke auditor."
@@ -167,10 +281,68 @@ export default function DosenTindakanKorektifPage() {
     }
   }
 
-  async function handleResubmitDraft(tk: TindakanKorektifDoc) {
+  async function handleSaveEditedPlan(
+    tk: TindakanKorektifDoc,
+    status: "draft" | "diajukan",
+  ) {
     if (!user || !profile) return;
     const temuan = temuanList.find((t) => t.id === tk.temuanId);
-    if (!temuan) return;
+    if (!temuan) {
+      toast.error("Data temuan terkait tidak ditemukan.");
+      return;
+    }
+    const validationError = validatePlanForm(editForm);
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
+    setBusyId(tk.id);
+    try {
+      await createOrSaveTindakan({
+        existing: tk,
+        temuan,
+        dosenUid: user.uid,
+        dosenNama: profile.name,
+        akarMasalah: editForm.akarMasalah,
+        koreksi: editForm.koreksi,
+        tindakanPencegahan: editForm.tindakanPencegahan,
+        batasWaktu: editForm.batasWaktu,
+        status,
+      });
+      setEditingTkId(null);
+      toast.success(
+        status === "diajukan"
+          ? "Rencana yang diperbaiki telah diajukan ulang ke auditor."
+          : "Perubahan draft rencana berhasil disimpan.",
+      );
+      await load();
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Gagal menyimpan revisi rencana.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleQuickResubmit(tk: TindakanKorektifDoc) {
+    if (!user || !profile) return;
+    const temuan = temuanList.find((t) => t.id === tk.temuanId);
+    if (!temuan) {
+      toast.error("Data temuan terkait tidak ditemukan.");
+      return;
+    }
+    const validationError = validatePlanForm({
+      akarMasalah: tk.akarMasalah,
+      koreksi: tk.koreksi,
+      tindakanPencegahan: tk.tindakanPencegahan ?? "",
+      batasWaktu: tk.batasWaktu,
+    });
+    if (validationError) {
+      toast.error(validationError);
+      startEditPlan(tk);
+      return;
+    }
     setBusyId(tk.id);
     try {
       await createOrSaveTindakan({
@@ -184,7 +356,7 @@ export default function DosenTindakanKorektifPage() {
         batasWaktu: tk.batasWaktu,
         status: "diajukan",
       });
-      toast.success("Rencana diajukan ulang ke auditor.");
+      toast.success("Rencana diajukan ke auditor.");
       await load();
     } catch (err) {
       toast.error(
@@ -200,17 +372,31 @@ export default function DosenTindakanKorektifPage() {
     status: "dikerjakan" | "selesai",
   ) {
     if (!profile) return;
+    const note = (execNotes[tk.id] ?? tk.catatanPelaksanaan ?? "").trim();
+    const linkedBukti = buktiList.filter((b) => b.tindakanId === tk.id);
+    if (status === "selesai") {
+      if (linkedBukti.length === 0) {
+        toast.error(
+          "Tambahkan minimal 1 tautan bukti perbaikan sebelum mengajukan verifikasi.",
+        );
+        return;
+      }
+      if (note.length < 5) {
+        toast.error("Isi catatan pelaksanaan perbaikan minimal 5 karakter.");
+        return;
+      }
+    }
     setBusyId(tk.id);
     try {
       await updatePelaksanaanTindakan({
         tindakan: tk,
         dosenNama: profile.name,
-        catatanPelaksanaan: execNotes[tk.id] ?? tk.catatanPelaksanaan ?? "",
+        catatanPelaksanaan: note,
         status,
       });
       toast.success(
         status === "selesai"
-          ? "Perbaikan selesai dan dikirim untuk verifikasi auditor."
+          ? "Perbaikan dikirim untuk verifikasi akhir auditor."
           : "Status diubah menjadi sedang dikerjakan.",
       );
       await load();
@@ -226,8 +412,16 @@ export default function DosenTindakanKorektifPage() {
   async function handleAddBuktiPerbaikan(tk: TindakanKorektifDoc) {
     if (!user || !profile) return;
     const bf = buktiForms[tk.id];
-    if (!bf?.namaFile.trim() || !bf?.url.trim()) {
+    const namaFile = bf?.namaFile.trim() ?? "";
+    const url = bf?.url.trim() ?? "";
+    if (!namaFile || !url) {
       toast.error("Nama bukti dan tautan URL wajib diisi.");
+      return;
+    }
+    if (!isValidHttpUrl(url)) {
+      toast.error(
+        "Tautan bukti harus berupa URL valid yang diawali https:// atau http://.",
+      );
       return;
     }
     setBusyId(tk.id);
@@ -239,8 +433,8 @@ export default function DosenTindakanKorektifPage() {
         diunggahOlehNama: profile.name,
         kategoriBukti: "perbaikan",
         tipe: "bukti_perbaikan",
-        namaFile: bf.namaFile,
-        url: bf.url,
+        namaFile,
+        url,
       });
       setBuktiForms((p) => ({ ...p, [tk.id]: { namaFile: "", url: "" } }));
       toast.success("Bukti perbaikan ditambahkan.");
@@ -268,25 +462,42 @@ export default function DosenTindakanKorektifPage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-slate-500">
-          Panel Dosen / Tindakan Korektif
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
-          Tindakan Korektif &amp; Bukti Perbaikan
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Susun rencana perbaikan, ajukan kepada auditor, laksanakan perbaikan,
-          dan unggah bukti perbaikan. Penutupan temuan hanya dilakukan auditor.
-        </p>
+      <section className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-medium text-slate-500">
+            Panel Dosen / Tindakan Korektif
+          </p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+            Tindakan Korektif &amp; Bukti Perbaikan
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Susun rencana perbaikan, ajukan ke auditor untuk disetujui, lalu
+            unggah bukti perbaikan dan catatan pelaksanaan untuk verifikasi akhir.
+          </p>
+        </div>
+        <Link
+          href="/dashboard/dosen/temuan"
+          className="inline-flex w-fit items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          <ArrowLeft size={14} />
+          Kembali ke Temuan
+        </Link>
       </section>
 
-      {temuanWithoutAction.length > 0 && (
-        <section className="space-y-4 rounded-sm border border-slate-200 bg-white p-5">
+      {!loading && temuanWithoutAction.length > 0 && (
+        <section
+          ref={createSectionRef}
+          className={`space-y-4 rounded-sm border bg-white p-5 transition-colors ${
+            highlightedId === "create-form"
+              ? "border-slate-900 ring-1 ring-slate-900/15"
+              : "border-slate-200"
+          }`}
+        >
           <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
             <Plus size={16} />
             Buat Rencana Tindakan Korektif Baru
           </h2>
+
           <div className="grid gap-3 md:grid-cols-2">
             <div>
               <Label>Pilih Temuan Terbuka</Label>
@@ -295,7 +506,7 @@ export default function DosenTindakanKorektifPage() {
                 className="mt-1 w-full"
                 selectedKey={selectedTemuanId || "__none__"}
                 onSelectionChange={(key) =>
-                  setSelectedTemuanId(
+                  handleSelectTemuan(
                     key == null || String(key) === "__none__"
                       ? ""
                       : String(key),
@@ -319,6 +530,7 @@ export default function DosenTindakanKorektifPage() {
               <Label>Batas Waktu Penyelesaian</Label>
               <Input
                 type="date"
+                className="mt-1"
                 value={planForm.batasWaktu}
                 onChange={(e) =>
                   setPlanForm((p) => ({ ...p, batasWaktu: e.target.value }))
@@ -326,16 +538,50 @@ export default function DosenTindakanKorektifPage() {
               />
             </div>
           </div>
+
+          {selectedTemuan && (
+            <div className="rounded-sm border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono font-semibold text-slate-900">
+                    {selectedTemuan.kode}
+                  </span>
+                  <span
+                    className={`rounded-sm border px-2 py-0.5 text-[11px] font-medium ${badgeClass(
+                      selectedTemuan.kategori,
+                    )}`}
+                  >
+                    {KATEGORI_TEMUAN_LABELS[selectedTemuan.kategori]}
+                  </span>
+                </div>
+                <span className="text-slate-500">
+                  Tenggat temuan: {formatTanggalId(selectedTemuan.tenggat)}
+                </span>
+              </div>
+              <p className="mt-2 text-sm text-slate-800">
+                {selectedTemuan.deskripsi}
+              </p>
+              {selectedTemuan.rekomendasi && (
+                <p className="mt-1.5 text-slate-600">
+                  <span className="font-semibold text-slate-700">
+                    Rekomendasi auditor:{" "}
+                  </span>
+                  {selectedTemuan.rekomendasi}
+                </p>
+              )}
+            </div>
+          )}
+
           <div>
-            <Label>Analisis Akar Masalah</Label>
+            <Label>Akar Masalah</Label>
             <textarea
               rows={2}
               value={planForm.akarMasalah}
               onChange={(e) =>
                 setPlanForm((p) => ({ ...p, akarMasalah: e.target.value }))
               }
-              placeholder="Mengapa ketidaksesuaian ini terjadi?"
-              className="mt-1 w-full rounded-sm border border-slate-200 px-3 py-2 text-sm"
+              placeholder="Mengapa ketidaksesuaian ini terjadi? (minimal 5 karakter)"
+              className="mt-1 w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none"
             />
           </div>
           <div className="grid gap-3 md:grid-cols-2">
@@ -347,8 +593,8 @@ export default function DosenTindakanKorektifPage() {
                 onChange={(e) =>
                   setPlanForm((p) => ({ ...p, koreksi: e.target.value }))
                 }
-                placeholder="Langkah perbaikan langsung..."
-                className="mt-1 w-full rounded-sm border border-slate-200 px-3 py-2 text-sm"
+                placeholder="Langkah perbaikan langsung yang akan dilakukan..."
+                className="mt-1 w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none"
               />
             </div>
             <div>
@@ -363,11 +609,11 @@ export default function DosenTindakanKorektifPage() {
                   }))
                 }
                 placeholder="Agar tidak terulang semester berikutnya..."
-                className="mt-1 w-full rounded-sm border border-slate-200 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none"
               />
             </div>
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -388,6 +634,14 @@ export default function DosenTindakanKorektifPage() {
         </section>
       )}
 
+      {!loading && temuanWithoutAction.length === 0 && tindakanList.length > 0 && (
+        <div className="rounded-sm border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+          Seluruh temuan terbuka Anda sudah memiliki rencana tindakan korektif.
+          Anda dapat mengedit rencana yang berstatus Draft/Ditolak atau mengunggah
+          bukti perbaikan pada rencana yang sudah disetujui auditor di bawah ini.
+        </div>
+      )}
+
       {loading ? (
         <div className="rounded-sm border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
           Memuat tindakan korektif…
@@ -398,26 +652,61 @@ export default function DosenTindakanKorektifPage() {
           <p className="mt-3 text-sm font-medium text-slate-800">
             Belum ada rencana tindakan korektif
           </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {temuanWithoutAction.length > 0
+              ? "Pilih temuan pada formulir di atas untuk membuat dan mengajukan rencana perbaikan."
+              : "Belum ada temuan audit terbuka yang memerlukan rencana tindakan korektif saat ini."}
+          </p>
         </div>
       ) : (
         <div className="space-y-4">
           {tindakanList.map((tk) => {
+            const linkedTemuan = temuanList.find((t) => t.id === tk.temuanId);
             const bukti = buktiList.filter((b) => b.tindakanId === tk.id);
             const verList = verifikasiList.filter(
               (v) => v.tindakanId === tk.id,
             );
+            const isVerifiedEffective = verList.some(
+              (v) => v.hasil === "efektif",
+            );
+            const latestVer =
+              verList.length > 0 ? verList[verList.length - 1] : null;
             const bf = buktiForms[tk.id] ?? { namaFile: "", url: "" };
+            const isEditing = editingTkId === tk.id;
 
             return (
               <article
                 key={tk.id}
-                className="rounded-sm border border-slate-200 bg-white p-5"
+                ref={(el) => {
+                  cardRefs.current[tk.id] = el;
+                }}
+                className={`rounded-sm border bg-white p-5 transition-colors ${
+                  highlightedId === tk.id
+                    ? "border-slate-900 ring-1 ring-slate-900/15"
+                    : "border-slate-200"
+                }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="font-mono text-xs font-semibold text-slate-500">
-                      {tk.temuanKode ?? tk.temuanId}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-mono text-xs font-semibold text-slate-900">
+                        {tk.temuanKode ?? tk.temuanId}
+                      </p>
+                      {linkedTemuan && (
+                        <span
+                          className={`rounded-sm border px-2 py-0.5 text-[11px] font-medium ${badgeClass(
+                            linkedTemuan.kategori,
+                          )}`}
+                        >
+                          {KATEGORI_TEMUAN_LABELS[linkedTemuan.kategori]}
+                        </span>
+                      )}
+                    </div>
+                    {linkedTemuan && (
+                      <p className="mt-1.5 text-sm text-slate-700">
+                        {linkedTemuan.deskripsi}
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-slate-500">
                       Batas waktu: {formatTanggalId(tk.batasWaktu)}
                     </p>
@@ -427,55 +716,205 @@ export default function DosenTindakanKorektifPage() {
                       tk.status,
                     )}`}
                   >
-                    {STATUS_TINDAKAN_LABELS[tk.status]}
+                    {isVerifiedEffective
+                      ? "Terverifikasi Efektif"
+                      : STATUS_TINDAKAN_LABELS[tk.status]}
                   </span>
                 </div>
 
-                <div className="mt-3 grid gap-3 text-sm md:grid-cols-3">
-                  <div className="rounded-sm bg-slate-50 p-3">
-                    <p className="text-xs font-medium text-slate-500">
-                      Akar Masalah
+                {isEditing ? (
+                  <div className="mt-4 space-y-3 rounded-sm border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-xs font-semibold text-slate-800">
+                      Perbaiki Rencana Tindakan Korektif
                     </p>
-                    <p className="mt-1 text-slate-800">{tk.akarMasalah}</p>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div>
+                        <Label>Batas Waktu Penyelesaian</Label>
+                        <Input
+                          type="date"
+                          className="mt-1 bg-white"
+                          value={editForm.batasWaktu}
+                          onChange={(e) =>
+                            setEditForm((p) => ({
+                              ...p,
+                              batasWaktu: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <Label>Akar Masalah</Label>
+                      <textarea
+                        rows={2}
+                        value={editForm.akarMasalah}
+                        onChange={(e) =>
+                          setEditForm((p) => ({
+                            ...p,
+                            akarMasalah: e.target.value,
+                          }))
+                        }
+                        className="mt-1 w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none"
+                      />
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div>
+                        <Label>Tindakan Koreksi</Label>
+                        <textarea
+                          rows={2}
+                          value={editForm.koreksi}
+                          onChange={(e) =>
+                            setEditForm((p) => ({
+                              ...p,
+                              koreksi: e.target.value,
+                            }))
+                          }
+                          className="mt-1 w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <Label>Tindakan Pencegahan (opsional)</Label>
+                        <textarea
+                          rows={2}
+                          value={editForm.tindakanPencegahan}
+                          onChange={(e) =>
+                            setEditForm((p) => ({
+                              ...p,
+                              tindakanPencegahan: e.target.value,
+                            }))
+                          }
+                          className="mt-1 w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap justify-end gap-2 pt-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        isDisabled={busyId === tk.id}
+                        onPress={() => setEditingTkId(null)}
+                      >
+                        Batal
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        isDisabled={busyId === tk.id}
+                        onPress={() => void handleSaveEditedPlan(tk, "draft")}
+                      >
+                        Simpan Draft
+                      </Button>
+                      <Button
+                        size="sm"
+                        isDisabled={busyId === tk.id}
+                        onPress={() => void handleSaveEditedPlan(tk, "diajukan")}
+                      >
+                        <Send size={14} />
+                        Ajukan Ulang ke Auditor
+                      </Button>
+                    </div>
                   </div>
-                  <div className="rounded-sm bg-slate-50 p-3">
-                    <p className="text-xs font-medium text-slate-500">
-                      Koreksi
-                    </p>
-                    <p className="mt-1 text-slate-800">{tk.koreksi}</p>
+                ) : (
+                  <div className="mt-3 grid gap-3 text-sm md:grid-cols-3">
+                    <div className="rounded-sm bg-slate-50 p-3">
+                      <p className="text-xs font-medium text-slate-500">
+                        Akar Masalah
+                      </p>
+                      <p className="mt-1 text-slate-800">{tk.akarMasalah}</p>
+                    </div>
+                    <div className="rounded-sm bg-slate-50 p-3">
+                      <p className="text-xs font-medium text-slate-500">
+                        Koreksi
+                      </p>
+                      <p className="mt-1 text-slate-800">{tk.koreksi}</p>
+                    </div>
+                    <div className="rounded-sm bg-slate-50 p-3">
+                      <p className="text-xs font-medium text-slate-500">
+                        Pencegahan
+                      </p>
+                      <p className="mt-1 text-slate-800">
+                        {tk.tindakanPencegahan || "—"}
+                      </p>
+                    </div>
                   </div>
-                  <div className="rounded-sm bg-slate-50 p-3">
-                    <p className="text-xs font-medium text-slate-500">
-                      Pencegahan
-                    </p>
-                    <p className="mt-1 text-slate-800">
-                      {tk.tindakanPencegahan || "—"}
-                    </p>
-                  </div>
-                </div>
+                )}
 
                 {tk.catatanPersetujuan && (
-                  <p className="mt-3 rounded-sm border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                  <p
+                    className={`mt-3 rounded-sm border px-3 py-2 text-xs ${
+                      tk.status === "ditolak"
+                        ? "border-red-200 bg-red-50 text-red-700"
+                        : "border-slate-200 bg-slate-50 text-slate-700"
+                    }`}
+                  >
                     <span className="font-semibold">Catatan Auditor: </span>
                     {tk.catatanPersetujuan}
                   </p>
                 )}
 
-                {(tk.status === "draft" || tk.status === "ditolak") && (
-                  <div className="mt-4 flex justify-end border-t border-slate-100 pt-3">
-                    <Button
-                      size="sm"
-                      isDisabled={busyId === tk.id}
-                      onPress={() => void handleResubmitDraft(tk)}
-                    >
-                      <Send size={14} />
-                      Ajukan ke Auditor
-                    </Button>
-                  </div>
+                {tk.status === "diajukan" && (
+                  <p className="mt-3 rounded-sm border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    Rencana telah diajukan dan sedang menunggu persetujuan
+                    Auditor di menu Verifikasi.
+                  </p>
                 )}
+
+                {tk.status === "selesai" && !isVerifiedEffective && (
+                  <p className="mt-3 rounded-sm border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    Bukti perbaikan telah diajukan dan sedang menunggu verifikasi
+                    akhir dari Auditor.
+                  </p>
+                )}
+
+                {tk.status === "selesai" && isVerifiedEffective && (
+                  <p className="mt-3 rounded-sm border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                    Tindakan korektif dinyatakan efektif dan temuan telah ditutup
+                    oleh Auditor.
+                  </p>
+                )}
+
+                {(tk.status === "draft" || tk.status === "ditolak") &&
+                  !isEditing && (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                      <p className="text-xs text-slate-500">
+                        {tk.status === "ditolak"
+                          ? "Silakan perbaiki isi rencana sesuai catatan auditor lalu ajukan ulang."
+                          : "Anda dapat melengkapi draft ini sebelum mengajukan ke auditor."}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          isDisabled={busyId === tk.id}
+                          onPress={() => startEditPlan(tk)}
+                        >
+                          <PencilLine size={14} />
+                          Edit Rencana
+                        </Button>
+                        <Button
+                          size="sm"
+                          isDisabled={busyId === tk.id}
+                          onPress={() => void handleQuickResubmit(tk)}
+                        >
+                          <Send size={14} />
+                          {tk.status === "ditolak"
+                            ? "Ajukan Ulang ke Auditor"
+                            : "Ajukan ke Auditor"}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
 
                 {(tk.status === "disetujui" || tk.status === "dikerjakan") && (
                   <div className="mt-4 space-y-4 border-t border-slate-100 pt-4">
+                    {latestVer?.hasil === "belum_efektif" && (
+                      <p className="rounded-sm border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                        Verifikasi sebelumnya belum efektif. Lengkapi bukti
+                        perbaikan tambahan dan perbarui catatan pelaksanaan,
+                        lalu ajukan verifikasi kembali.
+                      </p>
+                    )}
+
                     <div className="rounded-sm bg-slate-50 p-3.5">
                       <p className="text-xs font-semibold text-slate-700">
                         Bukti Perbaikan ({bukti.length})
@@ -500,6 +939,7 @@ export default function DosenTindakanKorektifPage() {
                                 type="button"
                                 onClick={() => void handleDeleteBukti(b.id)}
                                 className="text-slate-400 hover:text-red-600"
+                                aria-label="Hapus bukti"
                               >
                                 <Trash2 size={13} />
                               </button>
@@ -544,6 +984,7 @@ export default function DosenTindakanKorektifPage() {
                       <div className="flex-1">
                         <Label>Catatan Pelaksanaan</Label>
                         <Input
+                          className="mt-1"
                           value={
                             execNotes[tk.id] ?? tk.catatanPelaksanaan ?? ""
                           }
@@ -556,7 +997,7 @@ export default function DosenTindakanKorektifPage() {
                           placeholder="Uraikan perbaikan yang telah dilakukan..."
                         />
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         {tk.status === "disetujui" && (
                           <Button
                             size="sm"

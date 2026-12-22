@@ -353,7 +353,7 @@ export default function DosenDashboardPage() {
                     </p>
                     <div className="mt-3 flex justify-end">
                       <Link
-                        href="/dashboard/dosen/tindakan-korektif"
+                        href={`/dashboard/dosen/tindakan-korektif?temuanId=${encodeURIComponent(t.id)}`}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-slate-900 hover:underline"
                       >
                         {tk ? "Kelola Tindakan" : "Buat Rencana"}

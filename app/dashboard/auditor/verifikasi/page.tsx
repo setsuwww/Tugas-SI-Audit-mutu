@@ -149,9 +149,15 @@ export default function AuditorVerifikasiPage() {
     }
   }
 
-  const actionable = tindakanList.filter(
-    (tk) => tk.status === "diajukan" || tk.status === "selesai",
-  );
+  const actionable = tindakanList.filter((tk) => {
+    if (tk.status === "diajukan") return true;
+    if (tk.status === "selesai") {
+      return !verifikasiList.some(
+        (v) => v.tindakanId === tk.id && v.hasil === "efektif",
+      );
+    }
+    return false;
+  });
 
   return (
     <AuditorPageShell>
@@ -184,16 +190,15 @@ export default function AuditorVerifikasiPage() {
         <div className="space-y-4">
           {actionable.map((tk) => {
             const bukti = buktiList.filter(
-              (b) => b.tindakanId === tk.id || b.kelasId === tk.kelasId,
+              (b) =>
+                b.tindakanId === tk.id ||
+                (!b.tindakanId && b.kelasId === tk.kelasId),
             );
             const isSelf = user?.uid === tk.penanggungJawabId;
             const vForm = verifyForms[tk.id] ?? {
               hasil: "efektif" as HasilVerifikasi,
               catatan: "",
             };
-            const alreadyVerified = verifikasiList.some(
-              (v) => v.tindakanId === tk.id && v.hasil === "efektif",
-            );
 
             return (
               <article
@@ -306,7 +311,7 @@ export default function AuditorVerifikasiPage() {
                   </div>
                 )}
 
-                {tk.status === "selesai" && !alreadyVerified && !isSelf && (
+                {tk.status === "selesai" && !isSelf && (
                   <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 md:grid-cols-[180px_1fr_auto] md:items-end">
                     <div>
                       <Label>Hasil Verifikasi</Label>
