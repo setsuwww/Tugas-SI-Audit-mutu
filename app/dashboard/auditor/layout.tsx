@@ -8,6 +8,8 @@ import { user } from "@/db/schema/core";
 import { eq } from "drizzle-orm";
 import { LayoutDashboardAuditor } from "@/components/auditor/layout-dashboard-auditor";
 
+export const instant = false;
+
 export default async function AuditorLayout({
   children,
 }: {
@@ -21,7 +23,7 @@ export default async function AuditorLayout({
     redirect("/login");
   }
 
-  const [currentUser] = await db
+  const [dbUser] = await db
     .select({
       id: user.id,
       name: user.name,
@@ -32,6 +34,14 @@ export default async function AuditorLayout({
     .from(user)
     .where(eq(user.id, session.user.id))
     .limit(1);
+
+  const currentUser = dbUser ?? {
+    id: session.user.id,
+    name: session.user.name,
+    email: session.user.email,
+    role: session.user.role,
+    aktif: session.user.aktif,
+  };
 
   if (!currentUser || !currentUser.aktif) {
     redirect("/login");

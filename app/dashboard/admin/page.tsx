@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 import {
   Users,
@@ -10,6 +9,10 @@ import {
   Settings2,
   ShieldCheck,
 } from "lucide-react";
+import { getLocalStore } from "@/lib/local-store";
+import { FirestoreSyncCard } from "@/components/admin/firestore-sync-card";
+
+export const instant = false;
 
 const managementMenus = [
   {
@@ -50,6 +53,12 @@ const managementMenus = [
 ];
 
 export default function AdminDashboardPage() {
+  const store = getLocalStore();
+  const prodiCount = new Set(store.kelas.map((k) => k.prodiNama)).size;
+  const activeAuditCount = store.audits.filter(
+    (a) => a.status === "berjalan" || a.status === "dijadwalkan",
+  ).length;
+
   return (
     <div className="space-y-8">
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -76,6 +85,8 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
+      <FirestoreSyncCard />
+
       <section>
         <div className="mb-4">
           <h2 className="text-base font-semibold text-slate-900">
@@ -90,22 +101,26 @@ export default function AdminDashboardPage() {
           {[
             {
               label: "Total Pengguna",
+              value: String(store.users.length),
               description: "Seluruh akun terdaftar",
               icon: Users,
             },
             {
               label: "Program Studi",
+              value: String(prodiCount),
               description: "Program studi terdaftar",
               icon: GraduationCap,
             },
             {
               label: "Kelas Perkuliahan",
+              value: String(store.kelas.length),
               description: "Kelas yang tersedia",
               icon: BookOpen,
             },
             {
               label: "Audit Berlangsung",
-              description: "Audit pada periode aktif",
+              value: String(activeAuditCount),
+              description: "Audit dijadwalkan & berjalan",
               icon: ClipboardCheck,
             },
           ].map((item) => {
@@ -127,7 +142,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <p className="mt-5 text-2xl font-semibold tracking-tight text-slate-900">
-                  —
+                  {item.value}
                 </p>
 
                 <p className="mt-1 text-xs text-slate-500">

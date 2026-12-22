@@ -19,6 +19,8 @@ import { instrumen } from "@/db/schema/mutu";
 
 import { TemuanManagement } from "@/components/auditor/temuan/temuan-management";
 
+export const instant = false;
+
 export default async function AuditorTemuanPage() {
   const session = await auth.api.getSession({
     headers: await headers(),

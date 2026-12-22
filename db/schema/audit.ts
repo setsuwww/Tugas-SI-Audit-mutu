@@ -1,4 +1,4 @@
-import { check, date, index, integer, pgTable, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createdAt, id, updatedAt } from "./helpers";
 import { statusPeriodeAuditEnum, statusAuditEnum, hasilItemEnum, kategoriTemuanEnum, statusTemuanEnum, statusTindakanEnum, hasilVerifikasiEnum, tipeBuktiEnum } from "./enums";
@@ -70,9 +70,12 @@ export const bukti = pgTable("bukti",
     kelasId: text("kelas_id").notNull().references(() => kelas.id, { onDelete: "cascade" }),
     instrumenId: text("instrumen_id").references(() => instrumen.id, { onDelete: "set null" }),
     auditItemId: text("audit_item_id").references(() => auditItem.id, { onDelete: "set null" }),
+    tindakanId: text("tindakan_id").references(() => tindakanKorektif.id, { onDelete: "set null" }),
+    kategoriBukti: text("kategori_bukti").notNull().default("pembelajaran"),
     tipe: tipeBuktiEnum("tipe").notNull().default("lainnya"),
     namaFile: text("nama_file").notNull(),
     url: text("url").notNull(),
+    isExternalLink: boolean("is_external_link").notNull().default(false),
     mimeType: text("mime_type"),
     ukuranByte: integer("ukuran_byte"),
     keterangan: text("keterangan"),
@@ -82,6 +85,7 @@ export const bukti = pgTable("bukti",
   (t) => [
     index("bukti_kelas_idx").on(t.kelasId),
     index("bukti_item_idx").on(t.auditItemId),
+    index("bukti_tindakan_idx").on(t.tindakanId),
   ],
 );
 
@@ -116,10 +120,20 @@ export const tindakanKorektif = pgTable("tindakan_korektif",
     akarMasalah: text("akar_masalah").notNull(),
     koreksi: text("koreksi"),
     tindakanPencegahan: text("tindakan_pencegahan"),
+    catatanPelaksanaan: text("catatan_pelaksanaan"),
     penanggungJawabId: text("penanggung_jawab_id").notNull().references(() => user.id, { onDelete: "restrict" }),
     batasWaktu: date("batas_waktu").notNull(),
     status: statusTindakanEnum("status").notNull().default("draft"),
     catatanPersetujuan: text("catatan_persetujuan"),
+    riwayatJson: jsonb("riwayat_json").$type<Array<{
+      id: string;
+      waktu: string;
+      aktor: string;
+      peran: string;
+      aksi: string;
+      statusBaru: string;
+      catatan: string;
+    }>>().notNull().default([]),
     diajukanPada: timestamp("diajukan_pada", { withTimezone: true }),
     selesaiPada: timestamp("selesai_pada", { withTimezone: true }),
     createdAt: createdAt(),

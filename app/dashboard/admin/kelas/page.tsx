@@ -10,6 +10,8 @@ import {
 
 import { KelasManagement } from "@/components/admin/kelas/kelas-management";
 
+export const instant = false;
+
 export default async function KelasPage() {
   const [items, mataKuliahOptions, periodeOptions, dosenOptions] =
     await Promise.all([

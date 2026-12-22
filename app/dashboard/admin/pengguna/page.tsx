@@ -8,6 +8,8 @@ import { prodi, user } from "@/db/schema";
 
 import { UserManagement } from "@/components/admin/pengguna/user-management";
 
+export const instant = false;
+
 export default async function AdminPenggunaPage() {
   const currentSession = await auth.api.getSession({
     headers: await headers(),

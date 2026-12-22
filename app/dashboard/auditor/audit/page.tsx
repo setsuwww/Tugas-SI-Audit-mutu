@@ -19,6 +19,8 @@ import { instrumen } from "@/db/schema/mutu";
 
 import { AuditManagement } from "@/components/auditor/audit/audit-management";
 
+export const instant = false;
+
 export default async function AuditorAuditPage() {
   const session = await auth.api.getSession({
     headers: await headers(),

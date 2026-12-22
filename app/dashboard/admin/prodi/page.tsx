@@ -5,6 +5,8 @@ import { prodi } from "@/db/schema";
 
 import { ProdiManagement } from "@/components/admin/prodi/prodi-management";
 
+export const instant = false;
+
 export default async function ProdiPage() {
   const prodis = await db
     .select({

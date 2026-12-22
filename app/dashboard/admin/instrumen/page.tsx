@@ -5,6 +5,8 @@ import { db } from "@/db";
 import { instrumen, standarMutu } from "@/db/schema";
 import { InstrumenManagement } from "@/components/admin/instrumen/instrumen-management";
 
+export const instant = false;
+
 export default async function InstrumenPage() {
   const [items, standards] = await Promise.all([
     db

@@ -82,6 +82,8 @@ function statusClass(status: string) {
   return "bg-slate-100 text-slate-700";
 }
 
+export const instant = false;
+
 export default async function AuditorDashboardPage() {
   const session = await auth.api.getSession({
     headers: await headers(),
@@ -409,9 +411,27 @@ export default async function AuditorDashboardPage() {
                         {items.map((checklist, index) => (
                           <form
                             key={checklist.id}
-                            action={saveAuditItemAction}
+                            action={async (formData: FormData) => {
+                              "use server";
+                              const hasil = String(formData.get("hasil") ?? "sesuai");
+                              await saveAuditItemAction({
+                                auditId: String(formData.get("auditId") ?? item.id),
+                                auditItemId: String(formData.get("auditItemId") ?? checklist.id),
+                                hasil: hasil as
+                                  | "sesuai"
+                                  | "tidak_sesuai"
+                                  | "observasi"
+                                  | "tidak_berlaku",
+                                catatan: String(formData.get("catatan") ?? ""),
+                              });
+                            }}
                             className="rounded-sm border border-slate-200 p-4"
                           >
+                            <input
+                              type="hidden"
+                              name="auditId"
+                              value={item.id}
+                            />
                             <input
                               type="hidden"
                               name="auditItemId"
@@ -499,7 +519,12 @@ export default async function AuditorDashboardPage() {
                   {item.status !== "selesai" &&
                     item.status !== "dibatalkan" && (
                       <form
-                        action={completeAuditAction}
+                        action={async (formData: FormData) => {
+                          "use server";
+                          await completeAuditAction({
+                            auditId: String(formData.get("auditId") ?? item.id),
+                          });
+                        }}
                         className="flex justify-end border-t border-slate-100 pt-4"
                       >
                         <input
@@ -554,7 +579,19 @@ export default async function AuditorDashboardPage() {
                     {item.status !== "selesai" &&
                       item.status !== "dibatalkan" && (
                         <form
-                          action={createTemuanAction}
+                          action={async (formData: FormData) => {
+                            "use server";
+                            const kategori = String(formData.get("kategori") ?? "minor");
+                            const auditItemId = String(formData.get("auditItemId") ?? "");
+                            await createTemuanAction({
+                              auditId: String(formData.get("auditId") ?? item.id),
+                              auditItemId: auditItemId || undefined,
+                              kategori: kategori as "mayor" | "minor" | "observasi",
+                              deskripsi: String(formData.get("deskripsi") ?? ""),
+                              akibat: String(formData.get("akibat") ?? ""),
+                              rekomendasi: String(formData.get("rekomendasi") ?? ""),
+                            });
+                          }}
                           className="grid gap-3 rounded-sm bg-slate-50 p-4"
                         >
                           <input

@@ -16,6 +16,8 @@ import {
 
 import { VerifikasiManagement } from "@/components/auditor/verifikasi/verifikasi-management";
 
+export const instant = false;
+
 export default async function VerifikasiPage() {
   const session = await auth.api.getSession({
     headers: await headers(),

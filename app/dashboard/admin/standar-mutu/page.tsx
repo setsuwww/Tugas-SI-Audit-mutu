@@ -5,6 +5,8 @@ import { db } from "@/db";
 import { standarMutu } from "@/db/schema";
 import { StandarMutuManagement } from "@/components/admin/standar-mutu/standar-mutu-management";
 
+export const instant = false;
+
 export default async function StandarMutuPage() {
   const items = await db
     .select({
