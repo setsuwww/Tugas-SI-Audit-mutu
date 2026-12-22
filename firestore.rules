@@ -529,7 +529,7 @@ service cloud.firestore {
       allow get: if isValidId(itemId) && isActiveUser() && (existing().dosenId == request.auth.uid || existing().auditorId == request.auth.uid || isAdmin() || isPimpinan());
       allow list: if isActiveUser() && (resource.data.dosenId == request.auth.uid || resource.data.auditorId == request.auth.uid || isAdmin() || isPimpinan());
       allow create: if isAdmin() && isValidId(itemId) && isValidAuditItem(incoming())
-        && exists(/databases/$(database)/documents/audit/$(incoming().auditId))
+        && existsAfter(/databases/$(database)/documents/audit/$(incoming().auditId))
         && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isActiveUser() && isValidId(itemId) && isValidAuditItem(incoming())
         && incoming().auditId == existing().auditId
