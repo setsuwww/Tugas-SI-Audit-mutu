@@ -20,6 +20,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const ROLES: UserRole[] = ["admin", "auditor", "dosen", "mahasiswa", "pimpinan"];
 
@@ -249,34 +256,55 @@ export default function AdminPenggunaPage() {
             </div>
             <div className="space-y-1.5">
               <Label>Peran</Label>
-              <select
-                value={form.role}
-                onChange={(e) =>
-                  setForm({ ...form, role: e.target.value as UserRole })
-                }
-                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              <Select
+                aria-label="Peran pengguna"
+                className="w-full"
+                selectedKey={form.role}
+                onSelectionChange={(key) => {
+                  if (key == null) return;
+                  setForm({ ...form, role: String(key) as UserRole });
+                }}
               >
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ROLES.map((r) => (
+                    <SelectItem key={r} id={r}>
+                      {ROLE_LABELS[r]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label>Program Studi</Label>
-              <select
-                value={form.prodiId}
-                onChange={(e) => setForm({ ...form, prodiId: e.target.value })}
-                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              <Select
+                aria-label="Program Studi"
+                className="w-full"
+                selectedKey={form.prodiId || "__none__"}
+                onSelectionChange={(key) =>
+                  setForm({
+                    ...form,
+                    prodiId:
+                      key == null || String(key) === "__none__"
+                        ? ""
+                        : String(key),
+                  })
+                }
               >
-                <option value="">— Tanpa Program Studi —</option>
-                {prodiList.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.kode} — {p.nama}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem id="__none__">— Tanpa Program Studi —</SelectItem>
+                  {prodiList.map((p) => (
+                    <SelectItem key={p.id} id={p.id}>
+                      {p.kode} — {p.nama}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">

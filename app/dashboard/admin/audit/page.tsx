@@ -28,6 +28,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function AdminAuditPage() {
   const { authReady, user, profile } = useFirebase();
@@ -330,47 +337,75 @@ export default function AdminAuditPage() {
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label>Periode Audit</Label>
-              <select
-                value={form.periodeAuditId}
-                onChange={(e) =>
-                  setForm({ ...form, periodeAuditId: e.target.value })
-                }
-                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              <Select
+                aria-label="Periode Audit"
+                placeholder="Pilih periode audit"
+                className="w-full"
+                selectedKey={form.periodeAuditId || null}
+                onSelectionChange={(key) => {
+                  if (key == null) return;
+                  setForm({ ...form, periodeAuditId: String(key) });
+                }}
               >
-                {periodeList.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nama}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {periodeList.map((p) => (
+                    <SelectItem key={p.id} id={p.id}>
+                      {p.nama}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label>Kelas</Label>
-              <select
-                value={form.kelasId}
-                onChange={(e) => setForm({ ...form, kelasId: e.target.value })}
-                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              <Select
+                aria-label="Kelas"
+                placeholder="Pilih kelas"
+                className="w-full"
+                selectedKey={form.kelasId || null}
+                onSelectionChange={(key) => {
+                  if (key == null) return;
+                  setForm({ ...form, kelasId: String(key) });
+                }}
               >
-                {kelasList.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.kodeMK} — {k.namaMK} ({k.namaKelas}) • {k.dosenNama}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {kelasList.map((k) => (
+                    <SelectItem key={k.id} id={k.id}>
+                      {k.kodeMK} — {k.namaMK} ({k.namaKelas}) • {k.dosenNama}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label>Auditor</Label>
-              <select
-                value={form.auditorId}
-                onChange={(e) => setForm({ ...form, auditorId: e.target.value })}
-                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              <Select
+                aria-label="Auditor"
+                placeholder="Pilih auditor"
+                className="w-full"
+                selectedKey={form.auditorId || null}
+                onSelectionChange={(key) => {
+                  if (key == null) return;
+                  setForm({ ...form, auditorId: String(key) });
+                }}
               >
-                {auditorOptions.map((u) => (
-                  <option key={u.uid} value={u.uid}>
-                    {u.name} ({u.role})
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {auditorOptions.map((u) => (
+                    <SelectItem key={u.uid} id={u.uid}>
+                      {u.name} ({u.role})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label>Tanggal Audit</Label>
@@ -406,17 +441,27 @@ export default function AdminAuditPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>Periode Audit</Label>
-              <select
-                value={bulkPeriodeId}
-                onChange={(e) => setBulkPeriodeId(e.target.value)}
-                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              <Select
+                aria-label="Periode Audit Massal"
+                placeholder="Pilih periode audit"
+                className="w-full"
+                selectedKey={bulkPeriodeId || null}
+                onSelectionChange={(key) => {
+                  if (key == null) return;
+                  setBulkPeriodeId(String(key));
+                }}
               >
-                {periodeList.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nama} ({p.status})
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {periodeList.map((p) => (
+                    <SelectItem key={p.id} id={p.id}>
+                      {p.nama} ({p.status})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label>Tanggal Audit Default</Label>
@@ -451,24 +496,36 @@ export default function AdminAuditPage() {
                       {alreadyExists ? " · Sudah ada audit" : ""}
                     </p>
                   </div>
-                  <select
-                    disabled={alreadyExists}
-                    value={bulkAssignments[k.id] || ""}
-                    onChange={(e) =>
+                  <Select
+                    aria-label={`Auditor untuk ${k.kodeMK} ${k.namaKelas}`}
+                    className="w-full sm:w-44"
+                    isDisabled={alreadyExists}
+                    selectedKey={bulkAssignments[k.id] || "__skip__"}
+                    onSelectionChange={(key) =>
                       setBulkAssignments((prev) => ({
                         ...prev,
-                        [k.id]: e.target.value,
+                        [k.id]:
+                          key == null || String(key) === "__skip__"
+                            ? ""
+                            : String(key),
                       }))
                     }
-                    className="h-9 rounded-sm border border-slate-200 bg-white px-2.5 text-xs disabled:opacity-60"
                   >
-                    <option value="">-- Lewati --</option>
-                    {eligibleAuditors.map((u) => (
-                      <option key={u.uid} value={u.uid}>
-                        {u.name}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger
+                      size="sm"
+                      className="rounded-sm border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-900"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem id="__skip__">-- Lewati --</SelectItem>
+                      {eligibleAuditors.map((u) => (
+                        <SelectItem key={u.uid} id={u.uid}>
+                          {u.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               );
             })}

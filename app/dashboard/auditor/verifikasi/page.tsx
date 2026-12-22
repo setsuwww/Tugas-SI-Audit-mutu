@@ -9,10 +9,18 @@ import {
   XCircle,
 } from "lucide-react";
 
+import { AuditorPageShell } from "@/components/auditor/auditor-page-shell";
 import { useFirebase } from "@/components/firebase/firebase-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   listBukti,
   listTindakan,
@@ -55,11 +63,11 @@ export default function AuditorVerifikasiPage() {
           : [where("verifikatorId", "==", user.uid)];
       const [tk, bkt, ver] = await Promise.all([
         listTindakan(scope),
-        listBukti([]),
+        listBukti([where("kategoriBukti", "==", "perbaikan")]),
         listVerifikasi(verScope),
       ]);
       setTindakanList(tk);
-      setBuktiList(bkt.filter((b) => b.kategoriBukti === "perbaikan"));
+      setBuktiList(bkt);
       setVerifikasiList(ver);
     } catch (err) {
       toast.error(
@@ -146,6 +154,7 @@ export default function AuditorVerifikasiPage() {
   );
 
   return (
+    <AuditorPageShell>
     <div className="space-y-6">
       <section>
         <p className="text-sm font-medium text-slate-500">
@@ -301,24 +310,36 @@ export default function AuditorVerifikasiPage() {
                   <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 md:grid-cols-[180px_1fr_auto] md:items-end">
                     <div>
                       <Label>Hasil Verifikasi</Label>
-                      <select
-                        value={vForm.hasil}
-                        onChange={(e) =>
+                      <Select
+                        aria-label="Hasil Verifikasi"
+                        className="mt-1 w-full"
+                        selectedKey={vForm.hasil}
+                        onSelectionChange={(key) => {
+                          if (key == null) return;
                           setVerifyForms((p) => ({
                             ...p,
                             [tk.id]: {
                               ...vForm,
-                              hasil: e.target.value as HasilVerifikasi,
+                              hasil: String(key) as HasilVerifikasi,
                             },
-                          }))
-                        }
-                        className="mt-1 h-9 w-full rounded-sm border border-slate-200 bg-white px-2.5 text-sm"
+                          }));
+                        }}
                       >
-                        <option value="efektif">Efektif (Tutup Temuan)</option>
-                        <option value="belum_efektif">
-                          Belum Efektif (Perbaiki Ulang)
-                        </option>
-                      </select>
+                        <SelectTrigger
+                          size="sm"
+                          className="rounded-sm border border-slate-200 bg-white px-2.5 text-sm font-normal text-slate-900"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem id="efektif">
+                            Efektif (Tutup Temuan)
+                          </SelectItem>
+                          <SelectItem id="belum_efektif">
+                            Belum Efektif (Perbaiki Ulang)
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div>
                       <Label>Catatan Verifikasi</Label>
@@ -389,5 +410,6 @@ export default function AuditorVerifikasiPage() {
         </section>
       )}
     </div>
+    </AuditorPageShell>
   );
 }

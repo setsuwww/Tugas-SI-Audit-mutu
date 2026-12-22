@@ -19,6 +19,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function AdminPeriodeAuditPage() {
   const { authReady, user } = useFirebase();
@@ -215,19 +222,27 @@ export default function AdminPeriodeAuditPage() {
             </div>
             <div className="space-y-1.5">
               <Label>Periode Akademik</Label>
-              <select
-                value={form.periodeAkademikId}
-                onChange={(e) =>
-                  setForm({ ...form, periodeAkademikId: e.target.value })
-                }
-                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              <Select
+                aria-label="Periode Akademik"
+                placeholder="Pilih periode akademik"
+                className="w-full"
+                selectedKey={form.periodeAkademikId || null}
+                onSelectionChange={(key) => {
+                  if (key == null) return;
+                  setForm({ ...form, periodeAkademikId: String(key) });
+                }}
               >
-                {periodeList.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.tahun} — {p.semester}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {periodeList.map((p) => (
+                    <SelectItem key={p.id} id={p.id}>
+                      {p.tahun} — {p.semester}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
@@ -263,18 +278,28 @@ export default function AdminPeriodeAuditPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>Status</Label>
-                <select
-                  value={form.status}
-                  onChange={(e) =>
-                    setForm({ ...form, status: e.target.value as StatusPeriodeAudit })
-                  }
-                  className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+                <Select
+                  aria-label="Status periode audit"
+                  className="w-full"
+                  selectedKey={form.status}
+                  onSelectionChange={(key) => {
+                    if (key == null) return;
+                    setForm({
+                      ...form,
+                      status: String(key) as StatusPeriodeAudit,
+                    });
+                  }}
                 >
-                  <option value="draft">Draft</option>
-                  <option value="berjalan">Berjalan</option>
-                  <option value="selesai">Selesai</option>
-                  <option value="ditutup">Ditutup</option>
-                </select>
+                  <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem id="draft">Draft</SelectItem>
+                    <SelectItem id="berjalan">Berjalan</SelectItem>
+                    <SelectItem id="selesai">Selesai</SelectItem>
+                    <SelectItem id="ditutup">Ditutup</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           </div>

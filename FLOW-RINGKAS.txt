@@ -1,0 +1,55 @@
+FLOW RINGKAS SIPMI
+=================
+
+ADMIN
+1. Buka Pengguna -> cek 7 akun aktif dan role sudah benar.
+2. Buka Prodi -> pastikan program studi sudah ada.
+3. Buka Periode Akademik -> pastikan 1 periode aktif.
+4. Buka Mata Kuliah -> pastikan mata kuliah sudah ada.
+5. Buka Kelas -> pastikan tiap kelas punya dosen pengampu dan peserta mahasiswa.
+6. Buka Standar Mutu -> buat standar mutu (status aktif).
+7. Buka Instrumen -> buat pertanyaan checklist (status aktif).
+8. Buka Periode Audit -> buat periode audit (status draft).
+9. Buka Audit -> klik Generate Massal -> pilih periode audit dan auditor tiap kelas -> Jalankan Generate.
+   (Penting: auditor tidak boleh mengaudit kelas yang dia ajar sendiri.)
+
+DOSEN (Tahap Bukti)
+1. Login sebagai dosen.
+2. Buka Kelas & Bukti Pembelajaran.
+3. Pilih kelas -> unggah link bukti (RPS, absensi, nilai, materi).
+
+AUDITOR (Tahap Pemeriksaan)
+1. Login sebagai auditor.
+2. Buka menu Audit.
+3. Pilih kelas -> cek bukti dari dosen.
+4. Isi semua checklist (sesuai / tidak sesuai / observasi / tidak berlaku) -> klik Simpan per item.
+5. Jika ada kekurangan -> isi form Catat Temuan Baru -> klik Buat Temuan.
+6. Isi kesimpulan -> klik Selesaikan Audit.
+
+DOSEN (Tahap Perbaikan, jika ada temuan)
+1. Buka menu Temuan -> lihat temuan auditor.
+2. Buka menu Tindakan Korektif -> isi akar masalah, koreksi, pencegahan, batas waktu -> klik Ajukan ke Auditor.
+3. Tunggu auditor menyetujui rencana.
+
+AUDITOR (Tahap Review Rencana)
+1. Buka menu Verifikasi.
+2. Cek rencana dosen -> klik Setujui Rencana (atau Tolak jika perlu revisi).
+
+DOSEN (Tahap Pelaksanaan)
+1. Buka menu Tindakan Korektif.
+2. Tambah link bukti perbaikan.
+3. Isi catatan pelaksanaan -> klik Ajukan Verifikasi.
+
+AUDITOR (Tahap Verifikasi Akhir)
+1. Buka menu Verifikasi.
+2. Cek bukti perbaikan -> pilih Efektif (tutup temuan) atau Belum Efektif (perbaiki ulang) -> klik Simpan Verifikasi.
+
+MAHASISWA
+1. Login sebagai mahasiswa.
+2. Buka Evaluasi Pembelajaran.
+3. Beri nilai 1-5 dan komentar untuk tiap kelas yang diikuti (cukup 1x per kelas) -> klik Kirim Evaluasi.
+
+PENGAWAS / PIMPINAN
+1. Login sebagai pengawas (role: pimpinan).
+2. Lihat ringkasan skor audit, temuan, hasil verifikasi, dan evaluasi mahasiswa (baca saja).
+3. Filter berdasarkan periode audit atau prodi bila perlu.

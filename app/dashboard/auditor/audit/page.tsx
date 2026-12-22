@@ -10,10 +10,18 @@ import {
   Link2,
 } from "lucide-react";
 
+import { AuditorPageShell } from "@/components/auditor/auditor-page-shell";
 import { useFirebase } from "@/components/firebase/firebase-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   completeAudit,
   createTemuan,
@@ -106,12 +114,17 @@ export default function AuditorAuditPage() {
   }, [user, profile]);
 
   const loadDetail = useCallback(async (auditDoc: AuditDoc) => {
+    if (!user || !profile) return;
     setDetailLoading(true);
     try {
+      const auditorScope =
+        profile.role === "admin" || profile.role === "pimpinan"
+          ? []
+          : [where("auditorId", "==", user.uid)];
       const [its, bkt, tmn] = await Promise.all([
-        listAuditItems([where("auditId", "==", auditDoc.id)]),
+        listAuditItems([where("auditId", "==", auditDoc.id), ...auditorScope]),
         listBukti([where("kelasId", "==", auditDoc.kelasId)]),
-        listTemuan([where("auditId", "==", auditDoc.id)]),
+        listTemuan([where("auditId", "==", auditDoc.id), ...auditorScope]),
       ]);
       its.sort((a, b) => (a.urutan ?? 0) - (b.urutan ?? 0));
       setItems(its);
@@ -137,7 +150,7 @@ export default function AuditorAuditPage() {
     } finally {
       setDetailLoading(false);
     }
-  }, []);
+  }, [user, profile]);
 
   useEffect(() => {
     const t = setTimeout(() => { void loadAudits(); }, 0);
@@ -279,8 +292,13 @@ export default function AuditorAuditPage() {
         tenggat: "",
       });
       toast.success("Temuan audit berhasil dicatat.");
+      const auditorScope =
+        profile.role === "admin" || profile.role === "pimpinan"
+          ? []
+          : [where("auditorId", "==", user.uid)];
       const updated = await listTemuan([
         where("auditId", "==", selectedAudit.id),
+        ...auditorScope,
       ]);
       setFindings(updated);
     } catch (err) {
@@ -295,6 +313,7 @@ export default function AuditorAuditPage() {
   const assessedCount = items.filter((i) => i.hasil !== "belum_dinilai").length;
 
   return (
+    <AuditorPageShell>
     <div className="space-y-6">
       <section>
         <p className="text-sm font-medium text-slate-500">
@@ -513,28 +532,38 @@ export default function AuditorAuditPage() {
 
                           {!isLocked ? (
                             <div className="mt-3 grid gap-3 md:grid-cols-[180px_1fr_auto]">
-                              <select
-                                value={draft.hasil}
-                                onChange={(e) =>
+                              <Select
+                                aria-label="Hasil checklist instrumen"
+                                className="w-full"
+                                selectedKey={draft.hasil}
+                                onSelectionChange={(key) => {
+                                  if (key == null) return;
                                   setItemDrafts((prev) => ({
                                     ...prev,
                                     [it.id]: {
                                       ...draft,
-                                      hasil: e.target.value as HasilChecklist,
+                                      hasil: String(key) as HasilChecklist,
                                     },
-                                  }))
-                                }
-                                className="h-9 rounded-sm border border-slate-200 bg-white px-2.5 text-sm"
+                                  }));
+                                }}
                               >
-                                <option value="sesuai">Sesuai</option>
-                                <option value="tidak_sesuai">
-                                  Tidak Sesuai
-                                </option>
-                                <option value="observasi">Observasi</option>
-                                <option value="tidak_berlaku">
-                                  Tidak Berlaku
-                                </option>
-                              </select>
+                                <SelectTrigger
+                                  size="sm"
+                                  className="rounded-sm border border-slate-200 bg-white px-2.5 text-sm font-normal text-slate-900"
+                                >
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem id="sesuai">Sesuai</SelectItem>
+                                  <SelectItem id="tidak_sesuai">
+                                    Tidak Sesuai
+                                  </SelectItem>
+                                  <SelectItem id="observasi">Observasi</SelectItem>
+                                  <SelectItem id="tidak_berlaku">
+                                    Tidak Berlaku
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
                               <Input
                                 value={draft.catatan}
                                 onChange={(e) =>
@@ -639,40 +668,62 @@ export default function AuditorAuditPage() {
                     <div className="grid gap-3 md:grid-cols-3">
                       <div>
                         <Label>Instrumen Terkait</Label>
-                        <select
-                          value={temuanForm.auditItemId}
-                          onChange={(e) =>
+                        <Select
+                          aria-label="Instrumen Terkait"
+                          className="mt-1 w-full"
+                          selectedKey={temuanForm.auditItemId || "__none__"}
+                          onSelectionChange={(key) =>
                             setTemuanForm((p) => ({
                               ...p,
-                              auditItemId: e.target.value,
+                              auditItemId:
+                                key == null || String(key) === "__none__"
+                                  ? ""
+                                  : String(key),
                             }))
                           }
-                          className="mt-1 h-9 w-full rounded-sm border border-slate-200 bg-white px-2.5 text-sm"
                         >
-                          <option value="">Umum / Tanpa item</option>
-                          {items.map((it) => (
-                            <option key={it.id} value={it.id}>
-                              {it.kodeInstrumen}
-                            </option>
-                          ))}
-                        </select>
+                          <SelectTrigger
+                            size="sm"
+                            className="rounded-sm border border-slate-200 bg-white px-2.5 text-sm font-normal text-slate-900"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem id="__none__">Umum / Tanpa item</SelectItem>
+                            {items.map((it) => (
+                              <SelectItem key={it.id} id={it.id}>
+                                {it.kodeInstrumen}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div>
                         <Label>Kategori</Label>
-                        <select
-                          value={temuanForm.kategori}
-                          onChange={(e) =>
+                        <Select
+                          aria-label="Kategori temuan"
+                          className="mt-1 w-full"
+                          selectedKey={temuanForm.kategori}
+                          onSelectionChange={(key) => {
+                            if (key == null) return;
                             setTemuanForm((p) => ({
                               ...p,
-                              kategori: e.target.value as KategoriTemuan,
-                            }))
-                          }
-                          className="mt-1 h-9 w-full rounded-sm border border-slate-200 bg-white px-2.5 text-sm"
+                              kategori: String(key) as KategoriTemuan,
+                            }));
+                          }}
                         >
-                          <option value="mayor">Mayor</option>
-                          <option value="minor">Minor</option>
-                          <option value="observasi">Observasi</option>
-                        </select>
+                          <SelectTrigger
+                            size="sm"
+                            className="rounded-sm border border-slate-200 bg-white px-2.5 text-sm font-normal text-slate-900"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem id="mayor">Mayor</SelectItem>
+                            <SelectItem id="minor">Minor</SelectItem>
+                            <SelectItem id="observasi">Observasi</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div>
                         <Label>Tenggat Perbaikan</Label>
@@ -745,5 +796,6 @@ export default function AuditorAuditPage() {
         </div>
       )}
     </div>
+    </AuditorPageShell>
   );
 }

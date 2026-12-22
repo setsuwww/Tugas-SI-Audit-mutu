@@ -13,6 +13,13 @@ import {
 } from "lucide-react";
 
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   listAudits,
   listEvaluasi,
   listKelas,
@@ -197,30 +204,56 @@ export default function PimpinanDashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <select
-            value={filterPeriode}
-            onChange={(e) => setFilterPeriode(e.target.value)}
-            className="h-9 rounded-sm border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700"
+          <Select
+            aria-label="Filter Periode Audit"
+            className="w-full sm:w-60"
+            selectedKey={filterPeriode}
+            onSelectionChange={(key) => {
+              if (key == null) return;
+              setFilterPeriode(String(key));
+            }}
           >
-            <option value="semua">Semua Periode Audit ({periodeList.length})</option>
-            {periodeList.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.nama}
-              </option>
-            ))}
-          </select>
-          <select
-            value={filterProdi}
-            onChange={(e) => setFilterProdi(e.target.value)}
-            className="h-9 rounded-sm border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700"
+            <SelectTrigger
+              size="sm"
+              className="rounded-sm border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem id="semua">
+                Semua Periode Audit ({periodeList.length})
+              </SelectItem>
+              {periodeList.map((p) => (
+                <SelectItem key={p.id} id={p.id}>
+                  {p.nama}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            aria-label="Filter Program Studi"
+            className="w-full sm:w-48"
+            selectedKey={filterProdi}
+            onSelectionChange={(key) => {
+              if (key == null) return;
+              setFilterProdi(String(key));
+            }}
           >
-            <option value="semua">Semua Prodi</option>
-            {prodiList.map((p) => (
-              <option key={p.id} value={p.nama}>
-                {p.nama}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              size="sm"
+              className="rounded-sm border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem id="semua">Semua Prodi</SelectItem>
+              {prodiList.map((p) => (
+                <SelectItem key={p.id} id={p.nama}>
+                  {p.nama}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </section>
 

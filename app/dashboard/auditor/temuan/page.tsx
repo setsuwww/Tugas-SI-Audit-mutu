@@ -4,8 +4,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { FileWarning } from "lucide-react";
 
+import { AuditorPageShell } from "@/components/auditor/auditor-page-shell";
 import { useFirebase } from "@/components/firebase/firebase-provider";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { listTemuan, where } from "@/lib/firestore-service";
 import {
   formatTanggalId,
@@ -73,6 +81,7 @@ export default function AuditorTemuanPage() {
   }, [temuanList, search, statusFilter]);
 
   return (
+    <AuditorPageShell>
     <div className="space-y-6">
       <section>
         <p className="text-sm font-medium text-slate-500">
@@ -93,20 +102,27 @@ export default function AuditorTemuanPage() {
           placeholder="Cari kode temuan atau deskripsi..."
           className="sm:max-w-xs"
         />
-        <select
-          value={statusFilter}
-          onChange={(e) =>
-            setStatusFilter(e.target.value as "semua" | StatusTemuan)
-          }
-          className="h-10 rounded-sm border border-slate-200 bg-white px-3 text-sm"
+        <Select
+          aria-label="Filter status temuan"
+          className="w-full sm:w-56"
+          selectedKey={statusFilter}
+          onSelectionChange={(key) => {
+            if (key == null) return;
+            setStatusFilter(String(key) as "semua" | StatusTemuan);
+          }}
         >
-          <option value="semua">Semua Status</option>
-          <option value="terbuka">Terbuka</option>
-          <option value="menunggu_tindakan">Menunggu Tindakan</option>
-          <option value="dalam_perbaikan">Dalam Perbaikan</option>
-          <option value="menunggu_verifikasi">Menunggu Verifikasi</option>
-          <option value="ditutup">Ditutup</option>
-        </select>
+          <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem id="semua">Semua Status</SelectItem>
+            <SelectItem id="terbuka">Terbuka</SelectItem>
+            <SelectItem id="menunggu_tindakan">Menunggu Tindakan</SelectItem>
+            <SelectItem id="dalam_perbaikan">Dalam Perbaikan</SelectItem>
+            <SelectItem id="menunggu_verifikasi">Menunggu Verifikasi</SelectItem>
+            <SelectItem id="ditutup">Ditutup</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {loading ? (
@@ -174,5 +190,6 @@ export default function AuditorTemuanPage() {
         </div>
       )}
     </div>
+    </AuditorPageShell>
   );
 }

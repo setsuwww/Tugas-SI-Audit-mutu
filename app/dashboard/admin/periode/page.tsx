@@ -14,6 +14,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function AdminPeriodePage() {
   const { authReady, user } = useFirebase();
@@ -194,19 +201,26 @@ export default function AdminPeriodePage() {
             </div>
             <div className="space-y-1.5">
               <Label>Semester</Label>
-              <select
-                value={form.semester}
-                onChange={(e) =>
+              <Select
+                aria-label="Semester"
+                className="w-full"
+                selectedKey={form.semester}
+                onSelectionChange={(key) => {
+                  if (key == null) return;
                   setForm({
                     ...form,
-                    semester: e.target.value as "ganjil" | "genap",
-                  })
-                }
-                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+                    semester: String(key) as "ganjil" | "genap",
+                  });
+                }}
               >
-                <option value="ganjil">Ganjil</option>
-                <option value="genap">Genap</option>
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem id="ganjil">Ganjil</SelectItem>
+                  <SelectItem id="genap">Genap</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">

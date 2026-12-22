@@ -8,6 +8,13 @@ import { useFirebase } from "@/components/firebase/firebase-provider";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   listEvaluasi,
   listKelas,
   listPendaftaran,
@@ -219,25 +226,35 @@ export default function MahasiswaDashboardPage() {
                         ).map(([field, label]) => (
                           <div key={field}>
                             <Label>{label}</Label>
-                            <select
-                              value={d[field]}
-                              onChange={(e) =>
+                            <Select
+                              aria-label={label}
+                              className="mt-1 w-full"
+                              selectedKey={String(d[field])}
+                              onSelectionChange={(key) => {
+                                if (key == null) return;
                                 setDrafts((p) => ({
                                   ...p,
                                   [k.id]: {
                                     ...d,
-                                    [field]: Number(e.target.value),
+                                    [field]: Number(String(key)),
                                   },
-                                }))
-                              }
-                              className="mt-1 h-9 w-full rounded-sm border border-slate-200 bg-white px-2.5 text-sm"
+                                }));
+                              }}
                             >
-                              {[5, 4, 3, 2, 1].map((n) => (
-                                <option key={n} value={n}>
-                                  {n}
-                                </option>
-                              ))}
-                            </select>
+                              <SelectTrigger
+                                size="sm"
+                                className="rounded-sm border border-slate-200 bg-white px-2.5 text-sm font-normal text-slate-900"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {[5, 4, 3, 2, 1].map((n) => (
+                                  <SelectItem key={n} id={String(n)}>
+                                    {String(n)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </div>
                         ))}
                       </div>

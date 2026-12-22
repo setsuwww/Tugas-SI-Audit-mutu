@@ -20,6 +20,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const KATEGORI_OPTS: KategoriInstrumen[] = [
   "rps",
@@ -232,17 +239,27 @@ export default function AdminInstrumenPage() {
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label>Standar Mutu</Label>
-              <select
-                value={form.standarId}
-                onChange={(e) => setForm({ ...form, standarId: e.target.value })}
-                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              <Select
+                aria-label="Standar Mutu"
+                placeholder="Pilih standar mutu"
+                className="w-full"
+                selectedKey={form.standarId || null}
+                onSelectionChange={(key) => {
+                  if (key == null) return;
+                  setForm({ ...form, standarId: String(key) });
+                }}
               >
-                {standarList.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.kode} — {s.nama}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {standarList.map((s) => (
+                    <SelectItem key={s.id} id={s.id}>
+                      {s.kode} — {s.nama}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
@@ -255,19 +272,29 @@ export default function AdminInstrumenPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>Kategori</Label>
-                <select
-                  value={form.kategori}
-                  onChange={(e) =>
-                    setForm({ ...form, kategori: e.target.value as KategoriInstrumen })
-                  }
-                  className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm capitalize"
+                <Select
+                  aria-label="Kategori instrumen"
+                  className="w-full"
+                  selectedKey={form.kategori}
+                  onSelectionChange={(key) => {
+                    if (key == null) return;
+                    setForm({
+                      ...form,
+                      kategori: String(key) as KategoriInstrumen,
+                    });
+                  }}
                 >
-                  {KATEGORI_OPTS.map((k) => (
-                    <option key={k} value={k}>
-                      {k}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal capitalize text-slate-900">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {KATEGORI_OPTS.map((k) => (
+                      <SelectItem key={k} id={k} className="capitalize">
+                        {k}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <div className="space-y-1.5">

@@ -26,6 +26,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function AdminKelasPage() {
   const { authReady, user } = useFirebase();
@@ -258,47 +265,75 @@ export default function AdminKelasPage() {
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label>Mata Kuliah</Label>
-              <select
-                value={form.mataKuliahId}
-                onChange={(e) => setForm({ ...form, mataKuliahId: e.target.value })}
-                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              <Select
+                aria-label="Mata Kuliah"
+                placeholder="Pilih mata kuliah"
+                className="w-full"
+                selectedKey={form.mataKuliahId || null}
+                onSelectionChange={(key) => {
+                  if (key == null) return;
+                  setForm({ ...form, mataKuliahId: String(key) });
+                }}
               >
-                {mkList.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.kode} — {m.nama}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {mkList.map((m) => (
+                    <SelectItem key={m.id} id={m.id}>
+                      {m.kode} — {m.nama}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label>Periode Akademik</Label>
-              <select
-                value={form.periodeAkademikId}
-                onChange={(e) =>
-                  setForm({ ...form, periodeAkademikId: e.target.value })
-                }
-                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              <Select
+                aria-label="Periode Akademik"
+                placeholder="Pilih periode akademik"
+                className="w-full"
+                selectedKey={form.periodeAkademikId || null}
+                onSelectionChange={(key) => {
+                  if (key == null) return;
+                  setForm({ ...form, periodeAkademikId: String(key) });
+                }}
               >
-                {periodeList.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.tahun} — {p.semester}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {periodeList.map((p) => (
+                    <SelectItem key={p.id} id={p.id}>
+                      {p.tahun} — {p.semester}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label>Dosen Pengampu</Label>
-              <select
-                value={form.dosenId}
-                onChange={(e) => setForm({ ...form, dosenId: e.target.value })}
-                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              <Select
+                aria-label="Dosen Pengampu"
+                placeholder="Pilih dosen pengampu"
+                className="w-full"
+                selectedKey={form.dosenId || null}
+                onSelectionChange={(key) => {
+                  if (key == null) return;
+                  setForm({ ...form, dosenId: String(key) });
+                }}
               >
-                {dosenOptions.map((d) => (
-                  <option key={d.uid} value={d.uid}>
-                    {d.name} ({d.role})
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {dosenOptions.map((d) => (
+                    <SelectItem key={d.uid} id={d.uid}>
+                      {d.name} ({d.role})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
@@ -350,21 +385,35 @@ export default function AdminKelasPage() {
             Peserta Kelas {enrollKelas?.kodeMK} ({enrollKelas?.namaKelas})
           </h2>
           <div className="flex gap-2">
-            <select
-              value={selectedMhsId}
-              onChange={(e) => setSelectedMhsId(e.target.value)}
-              className="flex-1 rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+            <Select
+              aria-label="Pilih mahasiswa"
+              placeholder="Pilih mahasiswa"
+              className="flex-1"
+              isDisabled={mhsOptions.length === 0}
+              selectedKey={mhsOptions.length === 0 ? "__empty__" : selectedMhsId || null}
+              onSelectionChange={(key) => {
+                if (key == null || String(key) === "__empty__") {
+                  setSelectedMhsId("");
+                  return;
+                }
+                setSelectedMhsId(String(key));
+              }}
             >
-              {mhsOptions.length === 0 ? (
-                <option value="">Belum ada akun mahasiswa</option>
-              ) : (
-                mhsOptions.map((m) => (
-                  <option key={m.uid} value={m.uid}>
-                    {m.name}
-                  </option>
-                ))
-              )}
-            </select>
+              <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {mhsOptions.length === 0 ? (
+                  <SelectItem id="__empty__">Belum ada akun mahasiswa</SelectItem>
+                ) : (
+                  mhsOptions.map((m) => (
+                    <SelectItem key={m.uid} id={m.uid}>
+                      {m.name}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
             <Button
               isDisabled={!selectedMhsId || !enrollKelas}
               onPress={async () => {

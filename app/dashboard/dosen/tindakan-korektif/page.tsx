@@ -17,6 +17,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   createBukti,
   createOrSaveTindakan,
   deleteBukti,
@@ -283,18 +290,30 @@ export default function DosenTindakanKorektifPage() {
           <div className="grid gap-3 md:grid-cols-2">
             <div>
               <Label>Pilih Temuan Terbuka</Label>
-              <select
-                value={selectedTemuanId}
-                onChange={(e) => setSelectedTemuanId(e.target.value)}
-                className="mt-1 h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm"
+              <Select
+                aria-label="Pilih Temuan Terbuka"
+                className="mt-1 w-full"
+                selectedKey={selectedTemuanId || "__none__"}
+                onSelectionChange={(key) =>
+                  setSelectedTemuanId(
+                    key == null || String(key) === "__none__"
+                      ? ""
+                      : String(key),
+                  )
+                }
               >
-                <option value="">-- Pilih temuan --</option>
-                {temuanWithoutAction.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.kode} — {t.deskripsi.slice(0, 60)}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem id="__none__">-- Pilih temuan --</SelectItem>
+                  {temuanWithoutAction.map((t) => (
+                    <SelectItem key={t.id} id={t.id}>
+                      {t.kode} — {t.deskripsi.slice(0, 60)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label>Batas Waktu Penyelesaian</Label>

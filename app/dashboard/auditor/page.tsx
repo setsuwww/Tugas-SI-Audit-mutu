@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import { AuditorPageShell } from "@/components/auditor/auditor-page-shell";
 import { useFirebase } from "@/components/firebase/firebase-provider";
 import {
   listAudits,
@@ -88,6 +89,7 @@ export default function AuditorDashboardPage() {
   );
 
   return (
+    <AuditorPageShell>
     <div className="space-y-8">
       <section className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
@@ -320,5 +322,6 @@ export default function AuditorDashboardPage() {
         </section>
       )}
     </div>
+    </AuditorPageShell>
   );
 }

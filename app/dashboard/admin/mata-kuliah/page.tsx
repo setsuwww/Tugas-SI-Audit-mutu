@@ -15,6 +15,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function AdminMataKuliahPage() {
   const { authReady, user } = useFirebase();
@@ -229,17 +236,27 @@ export default function AdminMataKuliahPage() {
             </div>
             <div className="space-y-1.5">
               <Label>Program Studi</Label>
-              <select
-                value={form.prodiId}
-                onChange={(e) => setForm({ ...form, prodiId: e.target.value })}
-                className="w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+              <Select
+                aria-label="Program Studi"
+                placeholder="Pilih program studi"
+                className="w-full"
+                selectedKey={form.prodiId || null}
+                onSelectionChange={(key) => {
+                  if (key == null) return;
+                  setForm({ ...form, prodiId: String(key) });
+                }}
               >
-                {prodiList.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.kode} — {p.nama}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {prodiList.map((p) => (
+                    <SelectItem key={p.id} id={p.id}>
+                      {p.kode} — {p.nama}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <label className="flex items-center gap-2 text-sm text-slate-700">
               <input

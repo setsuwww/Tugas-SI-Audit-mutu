@@ -9,6 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   createBukti,
   deleteBukti,
   listBukti,
@@ -207,24 +214,31 @@ export default function DosenKelasPage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <Label>Jenis Dokumen</Label>
-                    <select
-                      value={form.tipe}
-                      onChange={(e) =>
+                    <Select
+                      aria-label="Jenis Dokumen"
+                      className="mt-1 w-full"
+                      selectedKey={form.tipe}
+                      onSelectionChange={(key) => {
+                        if (key == null) return;
                         setForm((p) => ({
                           ...p,
-                          tipe: e.target.value as TipeBukti,
-                        }))
-                      }
-                      className="mt-1 h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm"
+                          tipe: String(key) as TipeBukti,
+                        }));
+                      }}
                     >
-                      <option value="rps">RPS</option>
-                      <option value="absensi">Rekap Absensi</option>
-                      <option value="nilai">Daftar Nilai</option>
-                      <option value="materi">Materi Ajar</option>
-                      <option value="soal_ujian">Soal Ujian</option>
-                      <option value="berita_acara">Berita Acara</option>
-                      <option value="lainnya">Lainnya</option>
-                    </select>
+                      <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem id="rps">RPS</SelectItem>
+                        <SelectItem id="absensi">Rekap Absensi</SelectItem>
+                        <SelectItem id="nilai">Daftar Nilai</SelectItem>
+                        <SelectItem id="materi">Materi Ajar</SelectItem>
+                        <SelectItem id="soal_ujian">Soal Ujian</SelectItem>
+                        <SelectItem id="berita_acara">Berita Acara</SelectItem>
+                        <SelectItem id="lainnya">Lainnya</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div>
                     <Label>Nama Dokumen</Label>

@@ -1017,7 +1017,7 @@ export async function createTemuan(input: {
         auditId: input.audit.id,
         kelasId: input.audit.kelasId,
         dosenId: input.audit.dosenId,
-        auditorId: input.auditorUid,
+        auditorId: input.audit.auditorId || input.auditorUid,
         dibuatOlehNama: input.auditorNama.slice(0, 120),
         auditItemId: input.auditItemId,
         kodeInstrumen: input.kodeInstrumen,
