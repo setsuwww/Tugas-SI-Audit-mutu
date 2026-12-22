@@ -347,7 +347,7 @@ export default function AdminAuditPage() {
                   setForm({ ...form, periodeAuditId: String(key) });
                 }}
               >
-                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -371,7 +371,7 @@ export default function AdminAuditPage() {
                   setForm({ ...form, kelasId: String(key) });
                 }}
               >
-                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -395,7 +395,7 @@ export default function AdminAuditPage() {
                   setForm({ ...form, auditorId: String(key) });
                 }}
               >
-                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -451,7 +451,7 @@ export default function AdminAuditPage() {
                   setBulkPeriodeId(String(key));
                 }}
               >
-                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -512,7 +512,6 @@ export default function AdminAuditPage() {
                     }
                   >
                     <SelectTrigger
-                      size="sm"
                       className="rounded-sm border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-900"
                     >
                       <SelectValue />

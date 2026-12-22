@@ -326,8 +326,6 @@ export default function AuditorVerifikasiPage() {
                         }}
                       >
                         <SelectTrigger
-                          size="sm"
-                          className="rounded-sm border border-slate-200 bg-white px-2.5 text-sm font-normal text-slate-900"
                         >
                           <SelectValue />
                         </SelectTrigger>

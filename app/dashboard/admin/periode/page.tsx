@@ -213,7 +213,7 @@ export default function AdminPeriodePage() {
                   });
                 }}
               >
-                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

@@ -214,7 +214,6 @@ export default function PimpinanDashboardPage() {
             }}
           >
             <SelectTrigger
-              size="sm"
               className="rounded-sm border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700"
             >
               <SelectValue />
@@ -240,7 +239,6 @@ export default function PimpinanDashboardPage() {
             }}
           >
             <SelectTrigger
-              size="sm"
               className="rounded-sm border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700"
             >
               <SelectValue />

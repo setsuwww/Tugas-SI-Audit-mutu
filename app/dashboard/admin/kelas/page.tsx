@@ -275,7 +275,7 @@ export default function AdminKelasPage() {
                   setForm({ ...form, mataKuliahId: String(key) });
                 }}
               >
-                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -299,7 +299,7 @@ export default function AdminKelasPage() {
                   setForm({ ...form, periodeAkademikId: String(key) });
                 }}
               >
-                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -323,7 +323,7 @@ export default function AdminKelasPage() {
                   setForm({ ...form, dosenId: String(key) });
                 }}
               >
-                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -399,7 +399,7 @@ export default function AdminKelasPage() {
                 setSelectedMhsId(String(key));
               }}
             >
-              <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+              <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -265,7 +265,7 @@ export default function AdminPenggunaPage() {
                   setForm({ ...form, role: String(key) as UserRole });
                 }}
               >
-                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -293,7 +293,7 @@ export default function AdminPenggunaPage() {
                   })
                 }
               >
-                <SelectTrigger className="rounded-sm border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

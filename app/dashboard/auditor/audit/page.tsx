@@ -46,6 +46,7 @@ import {
   type KategoriTemuan,
   type TemuanDoc,
 } from "@/lib/sipmi-types";
+import { Textarea } from "@/components/ui/textarea";
 
 function badgeClass(status: string) {
   if (["selesai", "ditutup", "sesuai"].includes(status)) {
@@ -547,10 +548,7 @@ export default function AuditorAuditPage() {
                                   }));
                                 }}
                               >
-                                <SelectTrigger
-                                  size="sm"
-                                  className="rounded-sm border border-slate-200 bg-white px-2.5 text-sm font-normal text-slate-900"
-                                >
+                                <SelectTrigger>
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -660,11 +658,8 @@ export default function AuditorAuditPage() {
                 {!isLocked && (
                   <form
                     onSubmit={handleCreateTemuan}
-                    className="mt-4 space-y-3 rounded-sm bg-slate-50 p-4"
+                    className="mt-4 space-y-3 rounded-sm p-2"
                   >
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                      Catat Temuan Baru
-                    </p>
                     <div className="grid gap-3 md:grid-cols-3">
                       <div>
                         <Label>Instrumen Terkait</Label>
@@ -683,8 +678,6 @@ export default function AuditorAuditPage() {
                           }
                         >
                           <SelectTrigger
-                            size="sm"
-                            className="rounded-sm border border-slate-200 bg-white px-2.5 text-sm font-normal text-slate-900"
                           >
                             <SelectValue />
                           </SelectTrigger>
@@ -713,8 +706,6 @@ export default function AuditorAuditPage() {
                           }}
                         >
                           <SelectTrigger
-                            size="sm"
-                            className="rounded-sm border border-slate-200 bg-white px-2.5 text-sm font-normal text-slate-900"
                           >
                             <SelectValue />
                           </SelectTrigger>
@@ -728,7 +719,7 @@ export default function AuditorAuditPage() {
                       <div>
                         <Label>Tenggat Perbaikan</Label>
                         <Input
-                          type="date"
+                          type="date" className="mt-1"
                           value={temuanForm.tenggat}
                           onChange={(e) =>
                             setTemuanForm((p) => ({
@@ -741,7 +732,7 @@ export default function AuditorAuditPage() {
                     </div>
                     <div>
                       <Label>Deskripsi Temuan</Label>
-                      <textarea
+                      <Textarea
                         rows={2}
                         required
                         value={temuanForm.deskripsi}
@@ -751,8 +742,7 @@ export default function AuditorAuditPage() {
                             deskripsi: e.target.value,
                           }))
                         }
-                        placeholder="Jelaskan ketidaksesuaian yang ditemukan..."
-                        className="mt-1 w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm"
+                        placeholder="Jelaskan ketidaksesuaian yang ditemukan..." className="mt-1"
                       />
                     </div>
                     <div className="grid gap-3 md:grid-cols-2">
@@ -766,7 +756,7 @@ export default function AuditorAuditPage() {
                               akibat: e.target.value,
                             }))
                           }
-                          placeholder="Dampak dari temuan..."
+                          placeholder="Dampak dari temuan..." className="mt-1"
                         />
                       </div>
                       <div>
@@ -779,7 +769,7 @@ export default function AuditorAuditPage() {
                               rekomendasi: e.target.value,
                             }))
                           }
-                          placeholder="Saran tindakan perbaikan..."
+                          placeholder="Saran tindakan perbaikan..." className="mt-1"
                         />
                       </div>
                     </div>
