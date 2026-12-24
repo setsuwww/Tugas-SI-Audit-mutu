@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock3,
   ExternalLink,
+  Loader,
   PencilLine,
   Plus,
   Send,
@@ -109,6 +110,9 @@ export default function DosenTindakanKorektifPage() {
   const [selectedTemuanId, setSelectedTemuanId] = useState<string>("");
   const [planForm, setPlanForm] = useState<PlanFormState>(EMPTY_PLAN_FORM);
   const [savingPlan, setSavingPlan] = useState(false);
+  const [savingAction, setSavingAction] = useState<"draft" | "diajukan" | null>(
+    null,
+  );
 
   const [editingTkId, setEditingTkId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<PlanFormState>(EMPTY_PLAN_FORM);
@@ -118,6 +122,7 @@ export default function DosenTindakanKorektifPage() {
     Record<string, { namaFile: string; url: string }>
   >({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const appliedQueryRef = useRef(false);
@@ -252,6 +257,7 @@ export default function DosenTindakanKorektifPage() {
       return;
     }
     setSavingPlan(true);
+    setSavingAction(status);
     try {
       await createOrSaveTindakan({
         temuan,
@@ -278,6 +284,7 @@ export default function DosenTindakanKorektifPage() {
       );
     } finally {
       setSavingPlan(false);
+      setSavingAction(null);
     }
   }
 
@@ -297,6 +304,7 @@ export default function DosenTindakanKorektifPage() {
       return;
     }
     setBusyId(tk.id);
+    setBusyAction(`edit-${status}`);
     try {
       await createOrSaveTindakan({
         existing: tk,
@@ -322,6 +330,7 @@ export default function DosenTindakanKorektifPage() {
       );
     } finally {
       setBusyId(null);
+      setBusyAction(null);
     }
   }
 
@@ -344,6 +353,7 @@ export default function DosenTindakanKorektifPage() {
       return;
     }
     setBusyId(tk.id);
+    setBusyAction("resubmit");
     try {
       await createOrSaveTindakan({
         existing: tk,
@@ -364,6 +374,7 @@ export default function DosenTindakanKorektifPage() {
       );
     } finally {
       setBusyId(null);
+      setBusyAction(null);
     }
   }
 
@@ -387,6 +398,7 @@ export default function DosenTindakanKorektifPage() {
       }
     }
     setBusyId(tk.id);
+    setBusyAction(`exec-${status}`);
     try {
       await updatePelaksanaanTindakan({
         tindakan: tk,
@@ -406,6 +418,7 @@ export default function DosenTindakanKorektifPage() {
       );
     } finally {
       setBusyId(null);
+      setBusyAction(null);
     }
   }
 
@@ -425,6 +438,7 @@ export default function DosenTindakanKorektifPage() {
       return;
     }
     setBusyId(tk.id);
+    setBusyAction("add-bukti");
     try {
       await createBukti({
         kelasId: tk.kelasId,
@@ -445,6 +459,7 @@ export default function DosenTindakanKorektifPage() {
       );
     } finally {
       setBusyId(null);
+      setBusyAction(null);
     }
   }
 
@@ -620,6 +635,9 @@ export default function DosenTindakanKorektifPage() {
               isDisabled={savingPlan}
               onPress={() => void handleSaveNewPlan("draft")}
             >
+              {savingPlan && savingAction === "draft" && (
+                <Loader className="size-3.5 animate-spin" />
+              )}
               Simpan Draft
             </Button>
             <Button
@@ -627,7 +645,11 @@ export default function DosenTindakanKorektifPage() {
               isDisabled={savingPlan}
               onPress={() => void handleSaveNewPlan("diajukan")}
             >
-              <Send size={14} />
+              {savingPlan && savingAction === "diajukan" ? (
+                <Loader className="size-3.5 animate-spin" />
+              ) : (
+                <Send size={14} />
+              )}
               Ajukan ke Auditor
             </Button>
           </div>
@@ -643,7 +665,8 @@ export default function DosenTindakanKorektifPage() {
       )}
 
       {loading ? (
-        <div className="rounded-sm border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        <div className="flex items-center justify-center gap-2 rounded-sm border border-slate-200 bg-white p-8 text-sm text-slate-500">
+          <Loader className="size-4 animate-spin text-slate-600" />
           Memuat tindakan korektif…
         </div>
       ) : tindakanList.length === 0 ? (
@@ -802,6 +825,9 @@ export default function DosenTindakanKorektifPage() {
                         isDisabled={busyId === tk.id}
                         onPress={() => void handleSaveEditedPlan(tk, "draft")}
                       >
+                        {busyId === tk.id && busyAction === "edit-draft" && (
+                          <Loader className="size-3.5 animate-spin" />
+                        )}
                         Simpan Draft
                       </Button>
                       <Button
@@ -809,7 +835,11 @@ export default function DosenTindakanKorektifPage() {
                         isDisabled={busyId === tk.id}
                         onPress={() => void handleSaveEditedPlan(tk, "diajukan")}
                       >
-                        <Send size={14} />
+                        {busyId === tk.id && busyAction === "edit-diajukan" ? (
+                          <Loader className="size-3.5 animate-spin" />
+                        ) : (
+                          <Send size={14} />
+                        )}
                         Ajukan Ulang ke Auditor
                       </Button>
                     </div>
@@ -896,7 +926,11 @@ export default function DosenTindakanKorektifPage() {
                           isDisabled={busyId === tk.id}
                           onPress={() => void handleQuickResubmit(tk)}
                         >
-                          <Send size={14} />
+                          {busyId === tk.id && busyAction === "resubmit" ? (
+                            <Loader className="size-3.5 animate-spin" />
+                          ) : (
+                            <Send size={14} />
+                          )}
                           {tk.status === "ditolak"
                             ? "Ajukan Ulang ke Auditor"
                             : "Ajukan ke Auditor"}
@@ -975,6 +1009,9 @@ export default function DosenTindakanKorektifPage() {
                           isDisabled={busyId === tk.id}
                           onPress={() => void handleAddBuktiPerbaikan(tk)}
                         >
+                          {busyId === tk.id && busyAction === "add-bukti" && (
+                            <Loader className="size-3.5 animate-spin" />
+                          )}
                           Tambah Bukti
                         </Button>
                       </div>
@@ -1007,7 +1044,12 @@ export default function DosenTindakanKorektifPage() {
                               void handleExecution(tk, "dikerjakan")
                             }
                           >
-                            <Clock3 size={14} />
+                            {busyId === tk.id &&
+                            busyAction === "exec-dikerjakan" ? (
+                              <Loader className="size-3.5 animate-spin" />
+                            ) : (
+                              <Clock3 size={14} />
+                            )}
                             Mulai Kerjakan
                           </Button>
                         )}
@@ -1016,7 +1058,12 @@ export default function DosenTindakanKorektifPage() {
                           isDisabled={busyId === tk.id}
                           onPress={() => void handleExecution(tk, "selesai")}
                         >
-                          <CheckCircle2 size={14} />
+                          {busyId === tk.id &&
+                          busyAction === "exec-selesai" ? (
+                            <Loader className="size-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 size={14} />
+                          )}
                           Ajukan Verifikasi
                         </Button>
                       </div>

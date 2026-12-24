@@ -431,42 +431,84 @@ Temuan menjadi dasar dosen untuk melakukan tindakan korektif.
 
 Tindakan korektif merupakan rencana dan pelaksanaan perbaikan yang dibuat dosen untuk menyelesaikan temuan audit.
 
-Contoh:
+#### Prasyarat (Apa yang Harus Dibuat Dulu Sebelum Membuat Tindakan Korektif)
 
-Temuan:
-Dosen belum menyediakan RPS sesuai ketentuan.
+Dosen **tidak dapat** membuat tindakan korektif jika belum ada **Temuan Audit**. Urutan prasyaratnya:
 
-Dosen mengisi:
+1. **Admin** menyiapkan data master (pengguna, prodi, periode akademik aktif, mata kuliah, kelas dengan dosen pengampu, standar mutu aktif, instrumen aktif, dan periode audit).
+2. **Admin** menjalankan **Generate Audit Massal** di menu **Audit** dan menugaskan auditor untuk kelas terkait (auditor tidak boleh dosen pengampu kelas tersebut).
+3. **Dosen** (disarankan) mengunggah tautan bukti pembelajaran di menu **Kelas & Bukti**.
+4. **Auditor** membuka menu **Audit**, menilai checklist kelas, lalu mengisi form **Catat Temuan Baru** dan menekan **Buat Temuan**.
+5. Setelah temuan dibuat, temuan tersebut otomatis muncul di menu **Temuan Auditor** milik Dosen (`/dashboard/dosen/temuan`).
 
-- Analisis akar masalah.
-- Rencana tindakan perbaikan.
-- Uraian tindakan yang akan dilakukan.
-- Penanggung jawab.
-- Target penyelesaian.
-- Bukti pendukung setelah perbaikan dilakukan.
+#### Cara Membuat Tindakan Korektif Langkah demi Langkah (4 Tahap)
 
-Alur tindakan:
+##### Tahap 1 — Dosen Membuat & Mengajukan Rencana Perbaikan
+1. Login sebagai **Dosen**.
+2. Buka menu **Temuan Auditor** (`/dashboard/dosen/temuan`).
+3. Pada temuan yang berstatus terbuka (belum memiliki rencana), klik tombol **Buat Tindakan Korektif**.
+   - Formulir rencana tindakan akan **terbuka langsung di kartu temuan tersebut** (tidak perlu pindah halaman).
+   - Alternatif lain: Anda juga dapat membuatnya dari menu **Tindakan Korektif** (`/dashboard/dosen/tindakan-korektif`) pada bagian **Buat Rencana Tindakan Korektif Baru** lalu memilih temuan terbuka.
+4. Isi seluruh kolom berikut:
+   - **Batas Waktu Penyelesaian** (wajib; terisi awal dari tenggat temuan jika tersedia).
+   - **Akar Masalah** (wajib, minimal 5 karakter) — jelaskan mengapa ketidaksesuaian terjadi.
+   - **Tindakan Koreksi** (wajib, minimal 5 karakter) — langkah perbaikan langsung yang akan dilakukan.
+   - **Tindakan Pencegahan** (opsional) — langkah agar masalah tidak terulang semester berikutnya.
+5. Pilih salah satu tombol:
+   - **Simpan Draft** — menyimpan rencana sementara (`status: draft`) dan masih dapat diubah sebelum diajukan.
+   - **Ajukan ke Auditor** — mengirim rencana untuk diperiksa auditor (`status: diajukan`).
 
-1. Dosen melihat temuan.
-2. Dosen membuat tindakan korektif.
-3. Dosen menyimpan sebagai draft.
-4. Dosen mengajukan tindakan kepada auditor.
-5. Auditor meninjau pengajuan.
-6. Auditor menyetujui atau menolak pengajuan.
-7. Jika disetujui, dosen melaksanakan tindakan.
-8. Dosen mengunggah bukti perbaikan.
-9. Dosen mengajukan hasil perbaikan untuk diverifikasi.
+##### Tahap 2 — Auditor Meninjau Rencana
+1. Login sebagai **Auditor**.
+2. Buka menu **Verifikasi** (`/dashboard/auditor/verifikasi`).
+3. Periksa isi rencana dosen dan isi **Catatan Review Rencana** (minimal 3 karakter).
+4. Pilih keputusan:
+   - **Setujui Rencana** (`status: disetujui`, status temuan menjadi `dalam_perbaikan`).
+   - **Tolak** (`status: ditolak`, status temuan menjadi `menunggu_tindakan`).
+5. **Jika ditolak (atau masih draft)**: Dosen membuka menu **Temuan Auditor** atau **Tindakan Korektif**, klik **Perbaiki Rencana** / **Edit Rencana**, ubah isinya sesuai catatan auditor, lalu klik **Ajukan Ulang ke Auditor**.
 
-Status tindakan korektif:
+##### Tahap 3 — Dosen Melaksanakan Perbaikan & Mengunggah Bukti
+1. Setelah rencana disetujui (`disetujui` atau `dikerjakan`), buka menu **Tindakan Korektif** (`/dashboard/dosen/tindakan-korektif`) — atau klik **Laksanakan & Unggah Bukti** pada kartu temuan di halaman **Temuan Auditor**.
+2. *(Opsional)* Klik **Mulai Kerjakan** untuk menandai progres (`status: dikerjakan`).
+3. Pada bagian **Bukti Perbaikan**, isi **Nama bukti perbaikan** dan tautan URL (wajib diawali `https://` atau `http://`, panjang 8–500 karakter), lalu klik **Tambah Bukti**.
+4. Isi **Catatan Pelaksanaan** (wajib, minimal 5 karakter) yang menjelaskan perbaikan yang sudah dilakukan.
+5. Klik **Ajukan Verifikasi** (`status: selesai`, status temuan menjadi `menunggu_verifikasi`).
+   - Catatan: Sistem mewajibkan minimal **1 tautan bukti perbaikan** dan **catatan pelaksanaan ≥ 5 karakter** sebelum verifikasi dapat diajukan.
+
+##### Tahap 4 — Auditor Melakukan Verifikasi Akhir
+1. Login sebagai **Auditor** dan buka menu **Verifikasi** (`/dashboard/auditor/verifikasi`).
+2. Periksa catatan pelaksanaan dan tautan **Bukti Perbaikan Terkait**.
+3. Pilih **Hasil Verifikasi**, isi **Catatan Verifikasi** (minimal 5 karakter), lalu klik **Simpan Verifikasi**:
+   - **Efektif (Tutup Temuan)**: temuan berubah menjadi `ditutup` dan berpindah ke **Riwayat Verifikasi Anda**.
+   - **Belum Efektif (Perbaiki Ulang)**: tindakan kembali ke status `dikerjakan` (temuan `dalam_perbaikan`) agar Dosen dapat menambahkan bukti perbaikan lanjutan dan mengajukan verifikasi kembali.
+
+#### Ringkasan Validasi Form Tindakan Korektif
+
+- **Akar Masalah**: wajib, minimal 5 karakter, maksimal 2000 karakter.
+- **Tindakan Koreksi**: wajib, minimal 5 karakter, maksimal 2000 karakter.
+- **Tindakan Pencegahan**: opsional, maksimal 2000 karakter.
+- **Batas Waktu Penyelesaian**: wajib diisi.
+- **Tautan Bukti Perbaikan**: wajib URL valid diawali `https://` atau `http://`.
+- **Catatan Pelaksanaan** (saat Ajukan Verifikasi): wajib, minimal 5 karakter + minimal 1 bukti perbaikan.
+
+#### Contoh Pengisian
+
+- **Temuan**: Dosen belum menyediakan RPS sesuai ketentuan.
+- **Akar Masalah**: Template RPS prodi diperbarui di awal semester dan file belum diunggah ke folder kelas.
+- **Tindakan Koreksi**: Menyusun ulang RPS sesuai template terbaru dan mengunggahnya ke tautan bukti pembelajaran kelas.
+- **Tindakan Pencegahan**: Memeriksa kelengkapan dokumen RPS pada checklist pra-perkuliahan H-7 sebelum semester dimulai.
+- **Batas Waktu**: mengikuti tenggat dari auditor (atau lebih cepat).
+
+#### Status Tindakan Korektif
 
 - `draft`: masih disusun dosen.
 - `diajukan`: menunggu peninjauan auditor.
-- `disetujui`: rencana perbaikan disetujui.
-- `dikerjakan`: tindakan sedang dilaksanakan.
-- `selesai`: pelaksanaan tindakan telah diajukan sebagai selesai.
-- `ditolak`: pengajuan ditolak auditor.
+- `disetujui`: rencana perbaikan disetujui auditor.
+- `dikerjakan`: tindakan sedang dilaksanakan (atau dikembalikan auditor karena belum efektif).
+- `selesai`: pelaksanaan tindakan telah diajukan untuk verifikasi akhir auditor (atau sudah diverifikasi efektif).
+- `ditolak`: pengajuan rencana ditolak auditor dan perlu diperbaiki dosen.
 
-Status `selesai` pada tindakan tidak otomatis berarti temuan sudah ditutup.
+Status `selesai` pada tindakan tidak otomatis berarti temuan sudah ditutup; temuan hanya menjadi `ditutup` setelah auditor menyimpan hasil verifikasi **`efektif`**.
 
 ### 4.10 Verifikasi oleh Auditor
 

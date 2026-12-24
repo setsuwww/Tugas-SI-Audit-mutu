@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import {
   CheckCircle2,
   ExternalLink,
+  Loader,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
@@ -50,6 +51,7 @@ export default function AuditorVerifikasiPage() {
     Record<string, { hasil: HasilVerifikasi; catatan: string }>
   >({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user || !profile) return;
@@ -96,6 +98,7 @@ export default function AuditorVerifikasiPage() {
       return;
     }
     setBusyId(tk.id);
+    setBusyAction(`review-${keputusan}`);
     try {
       await reviewTindakanByAuditor({
         tindakan: tk,
@@ -115,6 +118,7 @@ export default function AuditorVerifikasiPage() {
       );
     } finally {
       setBusyId(null);
+      setBusyAction(null);
     }
   }
 
@@ -126,6 +130,7 @@ export default function AuditorVerifikasiPage() {
       return;
     }
     setBusyId(tk.id);
+    setBusyAction("verify");
     try {
       await verifyTindakanByAuditor({
         tindakan: tk,
@@ -146,6 +151,7 @@ export default function AuditorVerifikasiPage() {
       );
     } finally {
       setBusyId(null);
+      setBusyAction(null);
     }
   }
 
@@ -176,7 +182,8 @@ export default function AuditorVerifikasiPage() {
       </section>
 
       {loading ? (
-        <div className="rounded-sm border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        <div className="flex items-center justify-center gap-2 rounded-sm border border-slate-200 bg-white p-8 text-sm text-slate-500">
+          <Loader className="size-4 animate-spin text-slate-600" />
           Memuat tindakan korektif…
         </div>
       ) : actionable.length === 0 ? (
@@ -296,7 +303,12 @@ export default function AuditorVerifikasiPage() {
                         isDisabled={busyId === tk.id}
                         onPress={() => void handleReview(tk, "ditolak")}
                       >
-                        <XCircle size={14} />
+                        {busyId === tk.id &&
+                        busyAction === "review-ditolak" ? (
+                          <Loader className="size-3.5 animate-spin" />
+                        ) : (
+                          <XCircle size={14} />
+                        )}
                         Tolak
                       </Button>
                       <Button
@@ -304,7 +316,12 @@ export default function AuditorVerifikasiPage() {
                         isDisabled={busyId === tk.id}
                         onPress={() => void handleReview(tk, "disetujui")}
                       >
-                        <CheckCircle2 size={14} />
+                        {busyId === tk.id &&
+                        busyAction === "review-disetujui" ? (
+                          <Loader className="size-3.5 animate-spin" />
+                        ) : (
+                          <CheckCircle2 size={14} />
+                        )}
                         Setujui Rencana
                       </Button>
                     </div>
@@ -362,7 +379,12 @@ export default function AuditorVerifikasiPage() {
                       isDisabled={busyId === tk.id}
                       onPress={() => void handleVerify(tk)}
                     >
-                      {busyId === tk.id ? "Menyimpan…" : "Simpan Verifikasi"}
+                      {busyId === tk.id && busyAction === "verify" && (
+                        <Loader className="size-3.5 animate-spin" />
+                      )}
+                      {busyId === tk.id && busyAction === "verify"
+                        ? "Menyimpan…"
+                        : "Simpan Verifikasi"}
                     </Button>
                   </div>
                 )}
