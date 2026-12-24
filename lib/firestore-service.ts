@@ -17,32 +17,20 @@ import {
   writeBatch,
   type QueryConstraint,
 } from "firebase/firestore";
+import { getApps, initializeApp } from "firebase/app";
+import {
+  createUserWithEmailAndPassword,
+  deleteUser,
+  getAuth,
+  inMemoryPersistence,
+  sendEmailVerification,
+  setPersistence,
+  signOut,
+  updateProfile,
+} from "firebase/auth";
 import { z } from "zod";
-import { auth, db } from "@/lib/firebase";
+import { auth, db, firebaseConfig } from "@/lib/firebase";
 import { handleFirestoreError, OperationType } from "@/lib/firestore-errors";
-
-const safeHttpUrlSchema = z
-  .string()
-  .trim()
-  .min(8, "Tautan URL tidak valid.")
-  .max(500, "Tautan URL maksimal 500 karakter.")
-  .refine(
-    (v) => v.startsWith("https://") || v.startsWith("http://"),
-    "Tautan bukti harus diawali https:// atau http://",
-  );
-
-const instrumenSchema = z.object({
-  standarId: z.string().min(1, "Standar mutu wajib dipilih."),
-  kode: z.string().trim().min(2, "Kode instrumen minimal 2 karakter.").max(40),
-  pertanyaan: z.string().trim().min(5, "Pertanyaan minimal 5 karakter.").max(1000),
-  bobot: z.number().int().min(1).max(100),
-  urutan: z.number().int().min(0).max(1000),
-});
-
-const bulkAuditAssignmentSchema = z.object({
-  kelasId: z.string().min(1),
-  auditorId: z.string().min(1),
-});
 import type {
   AuditDoc,
   AuditItemDoc,
@@ -70,6 +58,73 @@ import type {
   UserRole,
   VerifikasiDoc,
 } from "@/lib/sipmi-types";
+
+const safeHttpUrlSchema = z
+  .string()
+  .trim()
+  .min(8, "Tautan URL tidak valid.")
+  .max(500, "Tautan URL maksimal 500 karakter.")
+  .refine(
+    (v) => v.startsWith("https://") || v.startsWith("http://"),
+    "Tautan bukti harus diawali https:// atau http://",
+  );
+
+const instrumenSchema = z.object({
+  standarId: z.string().min(1, "Standar mutu wajib dipilih."),
+  kode: z.string().trim().min(2, "Kode instrumen minimal 2 karakter.").max(40),
+  pertanyaan: z.string().trim().min(5, "Pertanyaan minimal 5 karakter.").max(1000),
+  bobot: z.number().int().min(1).max(100),
+  urutan: z.number().int().min(0).max(1000),
+});
+
+const bulkAuditAssignmentSchema = z.object({
+  kelasId: z.string().min(1),
+  auditorId: z.string().min(1),
+});
+
+const createUserSchema = z.object({
+  name: z.string().trim().min(2, "Nama minimal 2 karakter.").max(120, "Nama maksimal 120 karakter."),
+  email: z.string().trim().toLowerCase().email("Format email tidak valid.").max(160, "Email maksimal 160 karakter."),
+  password: z.string().min(6, "Kata sandi minimal 6 karakter.").max(128, "Kata sandi maksimal 128 karakter."),
+  role: z.enum(["admin", "auditor", "dosen", "mahasiswa", "pimpinan"]),
+  aktif: z.boolean(),
+  prodiId: z.string().trim().max(128).optional(),
+  prodiNama: z.string().trim().max(120).optional(),
+  nidnNim: z.string().trim().max(40, "NIDN/NIM maksimal 40 karakter.").optional(),
+  telepon: z.string().trim().max(30, "Nomor telepon maksimal 30 karakter.").optional(),
+  angkatan: z.number().int().min(1990, "Angkatan minimal 1990.").max(2100, "Angkatan maksimal 2100.").optional(),
+  sendVerification: z.boolean().optional(),
+});
+
+function getSecondaryCreatorAuth() {
+  const appName = "sipmi-user-creator";
+  const existing = getApps().find((a) => a.name === appName);
+  const secondaryApp = existing ?? initializeApp(firebaseConfig, appName);
+  return getAuth(secondaryApp);
+}
+
+function mapCreateUserAuthError(error: unknown): Error {
+  const code =
+    typeof error === "object" && error !== null && "code" in error
+      ? String((error as { code?: unknown }).code)
+      : "";
+  switch (code) {
+    case "auth/email-already-in-use":
+      return new Error("Email sudah terdaftar di Firebase Authentication.");
+    case "auth/invalid-email":
+      return new Error("Format email tidak valid.");
+    case "auth/weak-password":
+      return new Error("Kata sandi terlalu lemah (minimal 6 karakter).");
+    case "auth/operation-not-allowed":
+      return new Error("Login Email/Password belum diaktifkan di Firebase Console.");
+    case "auth/too-many-requests":
+      return new Error("Terlalu banyak percobaan. Silakan tunggu beberapa saat.");
+    default:
+      return error instanceof Error
+        ? error
+        : new Error("Gagal membuat akun Firebase Authentication.");
+  }
+}
 
 function tsToIso(value: unknown): string | null {
   if (!value) return null;
@@ -244,6 +299,104 @@ export async function updateUserByAdmin(
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `users/${uid}`, auth.currentUser);
+  }
+}
+
+export async function createUserByAdmin(payload: {
+  name: string;
+  email: string;
+  password: string;
+  role: UserRole;
+  aktif: boolean;
+  prodiId?: string;
+  prodiNama?: string;
+  angkatan?: number;
+  nidnNim?: string;
+  telepon?: string;
+  sendVerification?: boolean;
+}): Promise<{ uid: string; email: string; verificationSent: boolean }> {
+  const parsed = createUserSchema.safeParse(payload);
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message || "Data pengguna tidak valid.");
+  }
+  const data = parsed.data;
+  if (!auth.currentUser) {
+    throw new Error("Sesi admin tidak ditemukan. Silakan login kembali.");
+  }
+
+  const secondaryAuth = getSecondaryCreatorAuth();
+  let createdUser: Awaited<ReturnType<typeof createUserWithEmailAndPassword>>["user"] | null = null;
+  let firestoreCommitted = false;
+  let verificationSent = false;
+
+  try {
+    await setPersistence(secondaryAuth, inMemoryPersistence);
+    const cred = await createUserWithEmailAndPassword(
+      secondaryAuth,
+      data.email,
+      data.password,
+    );
+    createdUser = cred.user;
+
+    try {
+      await updateProfile(createdUser, { displayName: data.name });
+    } catch {
+      // Non-fatal: Firestore profile holds the authoritative display name.
+    }
+
+    const uid = createdUser.uid;
+    try {
+      const batch = writeBatch(db);
+      batch.set(
+        doc(db, "users", uid),
+        cleanOptional({
+          uid,
+          name: data.name,
+          role: data.role,
+          aktif: data.aktif,
+          prodiId: data.prodiId,
+          prodiNama: data.prodiNama,
+          angkatan: data.angkatan,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }),
+      );
+      batch.set(
+        doc(db, "users", uid, "private", "info"),
+        cleanOptional({
+          uid,
+          email: data.email,
+          nidnNim: data.nidnNim,
+          telepon: data.telepon,
+          updatedAt: serverTimestamp(),
+        }),
+      );
+      await batch.commit();
+      firestoreCommitted = true;
+    } catch (error) {
+      if (createdUser) {
+        await deleteUser(createdUser).catch(() => undefined);
+      }
+      handleFirestoreError(error, OperationType.CREATE, `users/${uid}`, auth.currentUser);
+    }
+
+    if (data.sendVerification !== false && createdUser) {
+      try {
+        await sendEmailVerification(createdUser);
+        verificationSent = true;
+      } catch {
+        verificationSent = false;
+      }
+    }
+
+    return { uid, email: data.email, verificationSent };
+  } catch (error) {
+    if (!firestoreCommitted && error instanceof Error && error.message.includes("Missing or insufficient permissions")) {
+      throw error;
+    }
+    throw mapCreateUserAuthError(error);
+  } finally {
+    await signOut(secondaryAuth).catch(() => undefined);
   }
 }
 
