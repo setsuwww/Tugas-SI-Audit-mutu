@@ -624,10 +624,15 @@ service cloud.firestore {
     }
 
     match /evaluasi_mahasiswa/{evalId} {
-      allow get: if isValidId(evalId) && isActiveUser() && (existing().mahasiswaId == request.auth.uid || isAdmin() || isPimpinan());
+      allow get: if isValidId(evalId) && isActiveUser() && (
+        (resource == null && evalId.matches('.*__' + request.auth.uid + '$')) ||
+        (resource != null && existing().mahasiswaId == request.auth.uid) ||
+        isAdmin() || isPimpinan()
+      );
       allow list: if isActiveUser() && (resource.data.mahasiswaId == request.auth.uid || isAdmin() || isPimpinan());
       allow create: if isActiveUser() && isValidId(evalId) && isValidEvaluasi(incoming())
         && incoming().mahasiswaId == request.auth.uid
+        && evalId == incoming().kelasId + '__' + request.auth.uid
         && exists(/databases/$(database)/documents/kelas/$(incoming().kelasId))
         && incoming().createdAt == request.time;
       allow update, delete: if isAdmin() && isValidId(evalId);

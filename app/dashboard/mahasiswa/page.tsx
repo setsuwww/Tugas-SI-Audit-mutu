@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, Star } from "lucide-react";
+import { CheckCircle2, Loader, Star } from "lucide-react";
 
 import { useFirebase } from "@/components/firebase/firebase-provider";
 import { Button } from "@/components/ui/button";
@@ -153,7 +153,8 @@ export default function MahasiswaDashboardPage() {
           Daftar Kelas Anda
         </h2>
         {loading ? (
-          <div className="rounded-sm border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          <div className="flex items-center justify-center gap-2 rounded-sm border border-slate-200 bg-white p-8 text-sm text-slate-500">
+            <Loader className="size-4 animate-spin text-slate-600" />
             Memuat kelas…
           </div>
         ) : kelasList.length === 0 ? (
@@ -276,7 +277,11 @@ export default function MahasiswaDashboardPage() {
                           size="sm"
                           isDisabled={busyKelasId === k.id}
                           onPress={() => void handleSubmit(k.id)}
+                          className="gap-1.5"
                         >
+                          {busyKelasId === k.id && (
+                            <Loader className="size-3.5 animate-spin" />
+                          )}
                           {busyKelasId === k.id
                             ? "Mengirim…"
                             : "Kirim Evaluasi"}
